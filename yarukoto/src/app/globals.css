@@ -33,6 +33,8 @@ h3{margin:14px 0 6px;font-size:17px;font-weight:900}
 .need{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .need span{display:inline-flex;align-items:center;gap:4px;border:2.5px solid var(--line);border-radius:999px;padding:1px 10px 1px 6px;font-weight:900;font-size:13px;background:var(--card);color:var(--soft)}
 .need span.on{background:var(--cc);color:var(--dark)}
+.need span.wait{border-style:dashed;color:var(--ink)}
+.need span small{font-size:10px;margin-left:2px;opacity:.8}
 .need .ic{width:18px;height:18px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px 18px;border:2.5px solid var(--line);border-radius:999px;background:var(--sun);color:var(--dark);font-weight:900;box-shadow:3px 3px 0 var(--line);cursor:pointer;white-space:nowrap}
 .btn:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
@@ -127,7 +129,7 @@ fieldset{border:0;padding:0;margin:12px 0}legend{font-weight:700;padding:0;margi
 .keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:280px;margin:12px auto 14px}
 .key{min-height:56px;border:2.5px solid var(--line);border-radius:16px;background:var(--well);font-size:22px;font-weight:900;box-shadow:2px 2px 0 var(--line);cursor:pointer}
 .h{margin:4px 4px 10px}.center{text-align:center}
-/* 連絡帳（日ごとのスレッド） */
+/* チャット（日ごと） */
 .thread{margin-top:18px;border-top:3px dashed var(--line);padding-top:14px}
 .thread h3{display:flex;align-items:center;gap:6px;margin:0 0 10px}
 .msgs{display:grid;gap:10px;margin-bottom:12px}

@@ -6,7 +6,7 @@ import type { RedemptionStatus } from "@/lib/model";
 import { useApp } from "./ctx";
 import { Icon } from "./icons";
 
-const STATUS_KID: Record<RedemptionStatus, string> = { requested: "しんせいちゅう", approved: "つかった", rejected: "こんかいは なし", cancelled: "とりけし" };
+const STATUS_KID: Record<RedemptionStatus, string> = { requested: "申請中", approved: "使った", rejected: "今回はなし", cancelled: "取り消し" };
 const STATUS: Record<RedemptionStatus, string> = { requested: "申請中", approved: "承認（使用済み）", rejected: "見送り", cancelled: "取り下げ" };
 const day = (iso: string) => new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" }).format(new Date(iso));
 
@@ -22,12 +22,12 @@ export function PointsView() {
           <Icon name="coin" className="coin" />
           <div>
             <b>{p.available}<small>pt</small></b>
-            <p className="sub" style={{ margin: 0 }}>{kid ? "いま つかえる ポイント" : "今申請に使えるポイント"}</p>
+            <p className="sub" style={{ margin: 0 }}>{kid ? "今使えるポイント" : "今申請に使えるポイント"}</p>
           </div>
         </div>
         <p className="sub">
           {kid
-            ? `チェックすると「しんせいちゅう」。おうちのひとが OK すると ポイントに なるよ。${p.pending ? `いま しんせいちゅう ${p.pending}pt。` : ""}${p.reserved ? `こうかんの しんせいちゅう ${p.reserved}pt。` : ""}`
+            ? `チェックすると「申請中」。おうちの人がOKするとポイントになるよ。${p.pending ? `今申請中 ${p.pending}pt。` : ""}${p.reserved ? `交換の申請中 ${p.reserved}pt。` : ""}`
             : `承認済み ${p.earned}pt − 交換済み ${p.spent}pt = 確定 ${p.balance}pt。${p.reserved ? `交換申請中 ${p.reserved}pt を除いて、使えるのは ${p.available}pt。` : ""}${p.pending ? `ほかに承認待ち ${p.pending}pt。` : ""}`}
         </p>
       </section>
@@ -51,10 +51,10 @@ export function PointsView() {
 
       <section className="card">
         <div className="hd">
-          <h2>{kid ? "こうかん メニュー" : "交換メニュー"}</h2>
+          <h2>{kid ? "交換メニュー" : "交換メニュー"}</h2>
           {parent && <button className="btn sm" onClick={() => setOverlay({ type: "reward", id: null })}>＋ 追加</button>}
         </div>
-        {kid && <p className="sub" style={{ marginBottom: 10 }}>えらんで「しんせい」すると、おうちのひとが OK したときに ポイントを つかうよ。</p>}
+        {kid && <p className="sub" style={{ marginBottom: 10 }}>選んで「申請」すると、おうちの人がOKしたときにポイントを使うよ。</p>}
         {snap.rewards.map((w) => {
           const can = p.available >= w.cost;
           return (
@@ -67,8 +67,8 @@ export function PointsView() {
                 <button className="btn sm ghost" onClick={() => setOverlay({ type: "reward", id: w.id })}>直す</button>
               ) : (
                 <button className="btn sm" disabled={!can} onClick={() => {
-                  if (window.confirm(`「${w.name}」を ${w.cost}pt で しんせいする？`)) void act(() => requestRewardAction(snap.month, w.id), { ok: "しんせいしたよ！" });
-                }}>{can ? "しんせい" : `あと${w.cost - p.available}pt`}</button>
+                  if (window.confirm(`「${w.name}」を${w.cost}ptで申請する？`)) void act(() => requestRewardAction(snap.month, w.id), { ok: "申請したよ！" });
+                }}>{can ? "申請" : `あと${w.cost - p.available}pt`}</button>
               )}
             </div>
           );
@@ -85,12 +85,12 @@ export function PointsView() {
               <span className="row">
                 <span className={`pill st-${r.status}`}>{kid ? STATUS_KID[r.status] : STATUS[r.status]}</span>
                 {kid && r.status === "requested" && r.requested_by === snap.me.user_id && (
-                  <button className="btn sm ghost" onClick={() => act(() => cancelRequestAction(snap.month, r.id))}>とりけす</button>
+                  <button className="btn sm ghost" onClick={() => act(() => cancelRequestAction(snap.month, r.id))}>取り消す</button>
                 )}
               </span>
             </li>
           ))}
-          {!snap.redemptions.length && <li className="empty">{kid ? "まだ ないよ" : "まだありません"}</li>}
+          {!snap.redemptions.length && <li className="empty">{kid ? "まだないよ" : "まだありません"}</li>}
         </ul>
       </section>
     </>

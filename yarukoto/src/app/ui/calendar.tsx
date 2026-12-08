@@ -1,6 +1,6 @@
 "use client";
 
-import { addMonths, achieved, CATS, CAT_KID, CAT_NAME, daysInMonth, dayTasks, doneCategories, gameOK, weekday, addDays, type Snapshot } from "@/lib/model";
+import { addMonths, achieved, appliedCategories, CATS, CAT_KID, CAT_NAME, daysInMonth, dayTasks, doneCategories, gameOK, weekday, addDays, type Snapshot } from "@/lib/model";
 import { approveAllAction } from "@/app/actions";
 import { useApp } from "./ctx";
 import { Hanamaru } from "./hanamaru";
@@ -26,6 +26,7 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
   const ok = achieved(snap.results, today);
   const game = gameOK(snap.results, today);
   const cats = doneCategories(snap.checks, today);
+  const wait = appliedCategories(snap.checks, today);
   const left = CATS.filter((c) => !cats.has(c)).length;
   const pending = snap.checks.filter((c) => c.status === "applied");
 
@@ -53,20 +54,20 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
     );
   }
 
-  const big = ok ? "きょうは はなまる！" : left === 3 ? "きょうの やること はじめよう" : `あと ${left}しゅるいで はなまる`;
+  const big = ok ? "今日は花丸！" : left === 3 ? "今日のやることを始めよう" : `あと${left}種類で花丸`;
   return (
     <section className={`card hello ${ok ? "ok" : ""}`}>
       <p className="big">{big}</p>
-      <div className="need" aria-label="3つの しゅるいから 1つずつ">
+      <div className="need" aria-label="3つの種類から1つずつ">
         {CATS.map((c) => (
-          <span key={c} className={`${c} ${cats.has(c) ? "on" : ""}`}><Icon name={cats.has(c) ? "check" : c} />{CAT_KID[c]}</span>
+          <span key={c} className={`${c} ${cats.has(c) ? "on" : wait.has(c) ? "wait" : ""}`}><Icon name={cats.has(c) ? "check" : c} />{CAT_KID[c]}{!cats.has(c) && wait.has(c) && <small>OK待ち</small>}</span>
         ))}
       </div>
       <div className="row" style={{ marginTop: 10 }}>
-        <span className={`pass ${game ? "" : "off"}`}><Icon name="game" />{game ? "きょうは ゲームOK" : "きょうは ゲーム おやすみ"}</span>
-        {ok && <span className="pass"><Icon name="game" />あしたも ゲームOK</span>}
+        <span className={`pass ${game ? "" : "off"}`}><Icon name="game" />{game ? "今日はゲームOK" : "今日はゲームお休み"}</span>
+        {ok && <span className="pass"><Icon name="game" />明日もゲームOK</span>}
       </div>
-      <div className="row"><button className="btn ghost" onClick={() => setOverlay({ type: "day", date: today })}>きょうを ひらく</button></div>
+      <div className="row"><button className="btn ghost" onClick={() => setOverlay({ type: "day", date: today })}>今日を開く</button></div>
     </section>
   );
 }
@@ -77,11 +78,11 @@ function Cell({ date }: { date: string }) {
   const ok = achieved(snap.results, date);
   const game = date <= addDays(today, 1) && gameOK(snap.results, date);
   const list = dayTasks(snap.tasks, snap.checks, date);
-  const cats = doneCategories(snap.checks, date);
+  const cats = new Set([...doneCategories(snap.checks, date), ...appliedCategories(snap.checks, date)]);
   const msg = snap.commentDays.includes(date);
   const pend = snap.checks.some((c) => c.date === date && c.status === "applied");
   const d = Number(date.slice(8));
-  const label = `${d}日${ok ? " はなまる" : ""}${game ? " ゲームOK" : ""}${msg ? " れんらくあり" : ""}${pend ? " 承認待ちあり" : ""}`;
+  const label = `${d}日${ok ? " 花丸" : ""}${game ? " ゲームOK" : ""}${msg ? " チャットあり" : ""}${pend ? " 承認待ちあり" : ""}`;
   return (
     <button className={`c ${date === today ? "now" : ""} ${fut ? "fut" : ""} ${ok ? "ok" : ""}`} aria-label={label} onClick={() => setOverlay({ type: "day", date })}>
       <b>{d}</b>
@@ -106,7 +107,7 @@ export function CalendarView({ onOpenInbox }: { onOpenInbox: () => void }) {
       <section className="card">
         <div className="mh">
           <button className="nav" aria-label="まえの月" onClick={() => setMonth(addMonths(snap.month, -1))}>‹</button>
-          <h2>{kid ? `${y}ねん ${m}がつ` : `${y}年 ${m}月`}</h2>
+          <h2>{kid ? `${y}年 ${m}月` : `${y}年 ${m}月`}</h2>
           <button className="nav" aria-label="つぎの月" onClick={() => setMonth(addMonths(snap.month, 1))}>›</button>
         </div>
         <div className="grid">
@@ -115,20 +116,20 @@ export function CalendarView({ onOpenInbox }: { onOpenInbox: () => void }) {
           {days.map((d) => <Cell key={d} date={d} />)}
         </div>
         <div className="legend">
-          <span><Hanamaru />はなまる</span>
-          <span><i className="sw" style={{ background: "conic-gradient(var(--mint) 240deg,transparent 0)", borderRadius: "50%" }} />とちゅう</span>
+          <span><Hanamaru />花丸</span>
+          <span><i className="sw" style={{ background: "conic-gradient(var(--mint) 240deg,transparent 0)", borderRadius: "50%" }} />途中</span>
           <span><Icon name="game" className="tk-i" />ゲームOK</span>
-          <span><i className="sw" style={{ background: "var(--sky)", borderRadius: "50%", width: 12, height: 12 }} />れんらく</span>
-          <span><i className="sw" style={{ background: "var(--sun)", borderRadius: "50%", width: 12, height: 12 }} />{kid ? "かくにんまち" : "承認待ち"}</span>
+          <span><i className="sw" style={{ background: "var(--sky)", borderRadius: "50%", width: 12, height: 12 }} />チャット</span>
+          <span><i className="sw" style={{ background: "var(--sun)", borderRadius: "50%", width: 12, height: 12 }} />{kid ? "確認待ち" : "承認待ち"}</span>
         </div>
         {snap.month !== today.slice(0, 7) && (
-          <div className="row" style={{ marginTop: 10 }}><button className="btn ghost sm" onClick={() => setMonth(today.slice(0, 7))}>{kid ? "こんげつに もどる" : "今月にもどる"}</button></div>
+          <div className="row" style={{ marginTop: 10 }}><button className="btn ghost sm" onClick={() => setMonth(today.slice(0, 7))}>{kid ? "今月にもどる" : "今月にもどる"}</button></div>
         )}
       </section>
       <section className="stats">
-        <div className="stat"><b>{monthOk}<small>日</small></b><span>{kid ? "このつきの はなまる" : "この月の花丸"}</span></div>
-        <div className="stat"><b>{streak(snap, today)}<small>日</small></b><span>れんぞく</span></div>
-        <div className="stat"><b>{snap.points.balance}<small>pt</small></b><span>{kid ? "つかえる ポイント" : "確定ポイント"}</span></div>
+        <div className="stat"><b>{monthOk}<small>日</small></b><span>{kid ? "今月の花丸" : "この月の花丸"}</span></div>
+        <div className="stat"><b>{streak(snap, today)}<small>日</small></b><span>連続</span></div>
+        <div className="stat"><b>{snap.points.balance}<small>pt</small></b><span>{kid ? "使えるポイント" : "確定ポイント"}</span></div>
       </section>
       {!kid && (
         <p className="sub h">花丸の条件：{CATS.map((c) => CAT_NAME[c]).join("・")}から1つずつ（計3つ以上）申請済みになったとき。一度ついた花丸と翌日のゲームOKは、あとでタスクが変わっても消えません。</p>

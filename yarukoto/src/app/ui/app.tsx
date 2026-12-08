@@ -37,6 +37,26 @@ export function App({ initial }: { initial: Snapshot }) {
     window.setTimeout(() => setMsg((m) => (m === s ? null : m)), 2600);
   }, []);
 
+  // 新しい版が公開されたら、開いたままの古い画面を読み込み直す（古い画面からの操作はサーバーが受け付けないため）
+  const version = useRef<string | null>(null);
+  const checkVersion = useCallback(async () => {
+    try {
+      const r = await fetch("/api/version", { cache: "no-store" });
+      const { v } = (await r.json()) as { v: string };
+      if (version.current == null) version.current = v;
+      else if (v !== version.current) {
+        window.location.reload();
+        return true;
+      }
+    } catch {
+      // 電波がないときは何もしない
+    }
+    return false;
+  }, []);
+  useEffect(() => {
+    void checkVersion();
+  }, [checkVersion]);
+
   const act = useCallback<Ctx["act"]>(async (fn, opts) => {
     setBusy(true);
     try {
@@ -50,12 +70,13 @@ export function App({ initial }: { initial: Snapshot }) {
       return r;
     } catch (e) {
       console.error(e);
+      if (await checkVersion()) return null;
       toast("つながりませんでした。電波のよいところで もう一度");
       return null;
     } finally {
       setBusy(false);
     }
-  }, [toast]);
+  }, [toast, checkVersion]);
 
   const setMonth = useCallback((ym: string) => void act(() => refreshAction(ym)), [act]);
 
@@ -66,14 +87,17 @@ export function App({ initial }: { initial: Snapshot }) {
       if (jstToday() !== snap.me.today) void act(() => refreshAction(monthRef.current));
     }, 20_000);
     const onShow = () => {
-      if (document.visibilityState === "visible") void act(() => refreshAction(monthRef.current));
+      if (document.visibilityState !== "visible") return;
+      void checkVersion().then((reloading) => {
+        if (!reloading) void act(() => refreshAction(monthRef.current));
+      });
     };
     document.addEventListener("visibilitychange", onShow);
     return () => {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onShow);
     };
-  }, [act, snap.me.today]);
+  }, [act, checkVersion, snap.me.today]);
 
   useEffect(() => {
     document.body.dataset.mode = parent ? "parent" : "kid";
@@ -96,7 +120,7 @@ export function App({ initial }: { initial: Snapshot }) {
     : [["cal", "カレンダー", "cal"], ["pts", "ポイント", "gift"]];
   const current = tabs.some((t) => t[0] === view) ? view : "cal";
 
-  const ctx: Ctx = { snap, parent, kid, today: snap.me.today, busy, act, setOverlay, setMonth, toast };
+  const ctx: Ctx = { snap, parent, kid, today: snap.me.today, busy, act, setOverlay, setMonth, toast, checkVersion };
 
   const toKid = () => {
     setView("cal");
@@ -110,8 +134,8 @@ export function App({ initial }: { initial: Snapshot }) {
           <div className="logo"><img className="logo-st" src="/logo-64.png" alt="" />やることカレンダー</div>
           {childAccount ? (
             <div className="mode">
-              <button aria-pressed={kid} onClick={() => parent && toKid()}>こども</button>
-              <button aria-pressed={parent} onClick={() => kid && setOverlay({ type: "pin" })}>おや</button>
+              <button aria-pressed={kid} onClick={() => parent && toKid()}>子ども</button>
+              <button aria-pressed={parent} onClick={() => kid && setOverlay({ type: "pin" })}>親</button>
             </div>
           ) : (
             <div className="mode"><span className="who">{snap.me.display_name}</span></div>
@@ -162,9 +186,9 @@ function Celebrate() {
     <div className="cele">
       <div className="conf">{conf.map((c, i) => <i key={i} style={{ "--x": c.x, "--d": c.d, "--c": c.c } as React.CSSProperties} />)}</div>
       <Hanamaru className="st big" />
-      <h2>たっせい！</h2>
-      <p>あしたは ゲームOK！</p>
-      <p className="sub center">カレンダーに はなまるが ついたよ</p>
+      <h2>達成！</h2>
+      <p>明日はゲームOK！</p>
+      <p className="sub center">カレンダーに花丸がついたよ</p>
       <div className="row" style={{ justifyContent: "center", marginTop: 14 }}>
         <button className="btn" onClick={() => setOverlay(null)}>やったね！</button>
       </div>

@@ -9,9 +9,9 @@ export type ActionResult = { ok: true; snap: Snapshot; settled?: boolean } | { o
 // DB の関数が返すエラーを、画面に出すことばにする
 function message(e: unknown): string {
   const m = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : "";
-  if (m.includes("child can check only today") || m.includes("child can uncheck only today")) return "チェックできるのは きょうの ぶんだけ だよ";
+  if (m.includes("child can check only today") || m.includes("child can uncheck only today")) return "チェックできるのは今日の分だけだよ";
   if (m.includes("future date")) return "まだ先の日です";
-  if (m.includes("not enough points")) return "ポイントが たりないよ";
+  if (m.includes("not enough points")) return "ポイントが足りないよ";
   if (m.includes("parent account only")) return "親のアカウント（メールでログイン）からだけできます";
   if (m.includes("parent only")) return "親の画面に切り替えてください（時間がたつと子どもの画面にもどります）";
   if (m.includes("not scheduled")) return "この日のやることではありません";
@@ -68,7 +68,7 @@ export async function approveAllAction(month: string, d: string | null) {
 }
 export async function addDayTaskAction(month: string, d: string, name: string, category: string, points: number | null) {
   const nm = text(name, 20);
-  if (!nm) return { ok: false, error: "なまえを いれてね" } as ActionResult;
+  if (!nm) return { ok: false, error: "名前を入れてね" } as ActionResult;
   return run(month, "ykc_add_day_task", { p_date: date(d), p_name: nm, p_category: cat(category), p_points: points == null ? null : int(points, 0, 1000) });
 }
 export async function markAchievedAction(month: string, d: string, on: boolean) {
@@ -90,7 +90,7 @@ export async function archiveTaskAction(month: string, id: string) {
   return run(month, "ykc_archive_task", { p_id: id });
 }
 
-// ---- 連絡帳
+// ---- チャット
 export async function commentsAction(d: string): Promise<Comment[]> {
   return loadComments(await db(), date(d));
 }

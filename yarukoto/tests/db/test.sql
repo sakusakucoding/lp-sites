@@ -90,20 +90,15 @@ select t_assert(t_fails($q$ select ykc_check('$q$ || :'t_dish' || $q$', ykc_priv
 select t_assert(t_fails($q$ select ykc_approve('$q$ || :'t_dish' || $q$', ykc_private.today()) $q$), '娘さんは承認できない');
 select t_assert(t_fails($q$ select ykc_set_pin('0000') $q$), '娘さんは PIN を変えられない');
 
--- 家のおてつだい・学ぼうまでは花丸にならない
+-- 申請だけでは花丸にならない（承認で付く）
 select t_assert(not ykc_check(:'t_dish', :'today'), '1つ目ではまだ');
 select t_assert(not ykc_check(:'t_fish', :'today'), '同じ種類の2つ目ではまだ');
 select t_assert(not ykc_check(:'t_drill', :'today'), '2種類ではまだ');
 select t_assert((select status from ykc_checks where task_id = :'t_dish' and date = :'today') = 'applied', '娘さんのチェックは申請済み');
 select t_assert((ykc_points() ->> 'earned')::int = 0, '承認前はポイント0');
 select t_assert((ykc_points() ->> 'pending')::int = 26, '申請中は 15+1+10');
--- 3種類目で花丸が確定
-select t_assert(ykc_check(:'t_drum', :'today'), '3種類そろって花丸');
-select t_assert(exists (select 1 from ykc_day_results where date = :'today'), '花丸の記録がある');
--- チェックを外しても花丸はそのまま
-select ykc_uncheck(:'t_drum', :'today');
-select t_assert(exists (select 1 from ykc_day_results where date = :'today'), 'チェックを外しても花丸は消えない');
-select t_assert(not ykc_check(:'t_drum', :'today'), '付け直しても「新しく確定」にはならない');
+select t_assert(not ykc_check(:'t_drum', :'today'), '3種類そろっても申請だけでは花丸にならない');
+select t_assert(not exists (select 1 from ykc_day_results where date = :'today'), '花丸はまだない');
 
 -- ほかにやったことを足す（0pt・申請済み）
 select ykc_add_day_task(:'today', '玄関そうじ', 'help') ->> 'id' as t_kid \gset
@@ -125,11 +120,16 @@ select t_assert((ykc_me() ->> 'parent_unlocked_until') is not null, '切り替�
 select t_assert(t_fails($q$ select ykc_set_pin('0000') $q$), 'PIN 切り替え中でも PIN の再設定はできない（親のメールログインだけ）');
 select t_assert(t_fails($q$ select ykc_upsert_member('x@example.com','child','x') $q$), 'PIN 切り替え中はメンバーを変えられない');
 -- 子どもが足した項目にポイントを付けて承認
-select ykc_approve(:'t_kid', :'today', 5);
-select t_assert((ykc_points() ->> 'earned')::int = 5, '承認した5ptが確定');
-select t_assert(ykc_approve_all(:'today') = 4, '今日の残り4件をまとめて承認');
+select t_assert(ykc_approve_all(:'today') = 4, 'まとめて承認は親のやることの4件だけ（子どもが足した項目は含めない）');
+select t_assert((select status from ykc_checks where task_id = :'t_kid') = 'applied', '子どもが足した項目は申請中のまま');
+select t_assert(exists (select 1 from ykc_day_results where date = :'today'), '3種類が承認されて花丸');
+select t_assert(not ykc_approve(:'t_kid', :'today', 5), 'すでに花丸なので新しく確定はしない');
 select t_assert((ykc_points() ->> 'earned')::int = 41, '15+1+10+10+5');
 select t_assert((ykc_points() ->> 'pending')::int = 0, '申請中はなし');
+-- 承認を取り消しても花丸はそのまま
+select ykc_unapprove(:'t_drum', :'today');
+select t_assert(exists (select 1 from ykc_day_results where date = :'today'), '承認を取り消しても花丸は消えない');
+select ykc_approve(:'t_drum', :'today');
 -- 親として連絡帳に書く
 select ykc_post_comment(:'today', 'アトリエがあるので、学ぼうは免除です') as c_parent \gset
 select t_assert((select author_role from ykc_daily_comments where id = :'c_parent') = 'parent', 'PIN 切り替え中は親として書く');

@@ -23,6 +23,8 @@ export type Ctx = {
   setOverlay: (o: Overlay) => void;
   setMonth: (ym: string) => void;
   toast: (s: string) => void;
+  /** 新しい版が出ていたら読み込み直す（読み込み直すなら true） */
+  checkVersion: () => Promise<boolean>;
 };
 
 export const AppCtx = createContext<Ctx | null>(null);

@@ -4,7 +4,7 @@
 export type Category = "help" | "learn" | "try";
 export const CATS: Category[] = ["help", "learn", "try"];
 export const CAT_NAME: Record<Category, string> = { help: "家のおてつだい", learn: "学ぼう", try: "やってみよう" };
-export const CAT_KID: Record<Category, string> = { help: "いえの おてつだい", learn: "まなぼう", try: "やってみよう" };
+export const CAT_KID: Record<Category, string> = { help: "家のお手伝い", learn: "学ぼう", try: "やってみよう" };
 
 export type Role = "parent" | "child";
 
@@ -78,7 +78,7 @@ export type Snapshot = {
   tasks: Task[];
   checks: Check[]; // 表示中の月（＋前月末日）のチェック と、日付を問わず申請中のもの
   results: DayResult[];
-  commentDays: string[]; // 表示中の月で連絡帳に書き込みがある日
+  commentDays: string[]; // 表示中の月でチャットに書き込みがある日
   rewards: Reward[];
   redemptions: Redemption[];
   points: Points;
@@ -166,12 +166,17 @@ export function dayTasks(tasks: Task[], checks: Check[], date: string) {
   return list.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, "ja"));
 }
 
-/** その日、申請済み（承認済みを含む）になっている種類 */
+/** その日、承認済みになっている種類（花丸の判定に使う） */
 export function doneCategories(checks: Check[], date: string) {
-  return new Set(checks.filter((c) => c.date === date).map((c) => c.category));
+  return new Set(checks.filter((c) => c.date === date && c.status === "approved").map((c) => c.category));
 }
 
-/** 3つの種類それぞれ1つ以上が申請済みなら条件達成（DB の ykc_private.settle と同じ） */
+/** その日、申請中（まだ承認されていない）のものがある種類 */
+export function appliedCategories(checks: Check[], date: string) {
+  return new Set(checks.filter((c) => c.date === date && c.status === "applied").map((c) => c.category));
+}
+
+/** 3つの種類それぞれ1つ以上が承認済みなら条件達成（DB の ykc_private.settle と同じ） */
 export function meetsCondition(checks: Check[], date: string) {
   const s = doneCategories(checks, date);
   return CATS.every((c) => s.has(c));

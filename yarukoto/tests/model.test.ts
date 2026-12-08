@@ -48,7 +48,8 @@ test("曜日を変えても、チェック済みの項目はその日のシー�
 test("花丸の条件：3つの種類それぞれ1つ以上が申請済み", () => {
   const d = "2026-12-08";
   assert.ok(!meetsCondition([C("a", d, "help"), C("b", d, "help"), C("c", d, "learn")], d));
-  assert.ok(meetsCondition([C("a", d, "help"), C("c", d, "learn"), C("e", d, "try", "approved")], d));
+  assert.ok(!meetsCondition([C("a", d, "help"), C("c", d, "learn"), C("e", d, "try", "approved")], d));
+  assert.ok(meetsCondition([C("a", d, "help", "approved"), C("c", d, "learn", "approved"), C("e", d, "try", "approved")], d));
   assert.ok(!meetsCondition([C("a", d, "help"), C("c", d, "learn"), C("e", "2026-12-07", "try")], d));
 });
 
