@@ -33,10 +33,10 @@ export function demoSnapshot(role: Role): Snapshot {
     results,
     commentDays: [today, addDays(today, -2)],
     rewards: [
-      { id: "r1", name: "翌月のおこづかい（1,000円分）", cost: 1000, note: null, sort: 0 },
       { id: "r2", name: "有給申請権", cost: 50, note: "お手伝い1回免除", sort: 1 },
       { id: "r3", name: "夕食メニュー決定権", cost: 50, note: null, sort: 2 },
       { id: "r4", name: "お出かけ先リクエスト権", cost: 100, note: null, sort: 3 },
+      { id: "r1", name: "翌月のおこづかい（1,000円分）", cost: 1000, note: null, sort: 0 },
     ],
     redemptions: [
       { id: "x1", reward_id: "r3", reward_name: "夕食メニュー決定権", cost: 50, status: "requested", requested_by: "demo", requested_at: new Date().toISOString(), decided_at: null },
