@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://yarukoto-alpha.vercel.app"),
+  openGraph: { title: "やることカレンダー", description: "むすめのやることカレンダー", siteName: "やることカレンダー", type: "website", locale: "ja_JP" },
   title: { default: "やることカレンダー", template: "%s | やることカレンダー" },
   description: "むすめのやることカレンダー",
   robots: { index: false, follow: false },

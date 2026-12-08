@@ -16,8 +16,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <section className="card">
         <h2 style={{ fontSize: 18 }}>むすめさんの スマホ</h2>
         <p className="sub">親の画面の「せってい」で家族に入れたアドレスでログインします。一度ログインすれば、そのまま使えます。メールを親が受け取る場合は、届いたコードをむすめさんのスマホに入れてください。</p>
-        <h2 style={{ fontSize: 18, marginTop: 14 }}>親の番号（PIN）を わすれたら</h2>
-        <p className="sub">親のスマホでこの画面からメールでログインし、「せってい」の「親の番号」で新しい番号を決めてください。</p>
       </section>
     </main>
   );
