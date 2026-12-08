@@ -33,7 +33,7 @@ export async function loadSnapshot(supabase: SupabaseClient, month: string): Pro
     // 連続日数を数えるため、花丸は少し前から読む
     supabase.from("ykc_day_results").select("date,manual,achieved_at").gte("date", addDays(lo, -100)).lte("date", hi),
     supabase.from("ykc_daily_comments").select("date").gte("date", first).lte("date", last),
-    supabase.from("ykc_rewards").select("id,name,cost,note,sort").eq("archived", false).order("sort"),
+    supabase.from("ykc_rewards").select("id,name,cost,note,sort").eq("archived", false).order("cost").order("sort"),
     supabase.from("ykc_redemptions").select("id,reward_id,reward_name,cost,status,requested_by,requested_at,decided_at").order("requested_at", { ascending: false }).limit(60),
     supabase.rpc("ykc_points"),
     supabase.from("ykc_members").select("email,role,display_name").order("role").order("display_name"),
