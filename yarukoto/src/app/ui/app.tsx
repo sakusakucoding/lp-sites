@@ -130,7 +130,7 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
     <AppCtx.Provider value={ctx}>
       <div className="app">
         <header className="top">
-          <div className="logo"><img className="logo-st" src="/logo-64.png" alt="" />やることカレンダー</div>
+          <div className="logo" role="img" aria-label="YARUKOTO（やることカレンダー）"><img className="logo-st" src="/logo-64.png" alt="" /><span className="wordmark">YARUKOTO</span></div>
           <div className="mode"><span className="who">{snap.me.display_name}</span></div>
         </header>
         <main>

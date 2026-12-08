@@ -14,6 +14,10 @@ button:disabled{cursor:default}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 2px 10px}
 .logo{display:flex;align-items:center;gap:8px;font-weight:900;font-size:clamp(15px,4.6vw,19px);line-height:1.2;white-space:nowrap;min-width:0}
 .logo-st{flex:none;width:36px;height:36px;border-radius:9px}
+.wordmark{position:relative;font-size:clamp(20px,6vw,24px);letter-spacing:.06em;padding-right:14px}
+.wordmark::before,.wordmark::after{content:"✦";position:absolute;line-height:1}
+.wordmark::before{right:2px;top:-6px;font-size:11px;color:#ff5f7e}
+.wordmark::after{right:-4px;top:5px;font-size:8px;color:#ffb24a}
 .mode{flex:none;display:flex;background:var(--card);border:2.5px solid var(--line);border-radius:999px;padding:3px;box-shadow:2px 2px 0 var(--line)}
 .mode button{border:0;background:none;border-radius:999px;padding:4px 12px;min-height:38px;font-weight:700;cursor:pointer}
 .mode button[aria-pressed=true]{background:var(--pink);color:#fff}
