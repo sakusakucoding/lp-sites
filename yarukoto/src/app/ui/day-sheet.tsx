@@ -7,6 +7,7 @@ import {
 } from "@/app/actions";
 import { achieved, appliedCategories, CATS, CAT_KID, CAT_NAME, dayTasks, doneCategories, gameOK, md, weekday, type Category, type Comment, type Task } from "@/lib/model";
 import { useApp } from "./ctx";
+import { demoComments } from "@/lib/demo";
 import { Hanamaru } from "./hanamaru";
 import { Icon } from "./icons";
 
@@ -147,13 +148,14 @@ function AddForm({ date, cat, name }: { date: string; cat: Category; name: strin
 
 /** 日ごとのチャット */
 function Thread({ date }: { date: string }) {
-  const { snap, kid, parent, toast, checkVersion } = useApp();
-  const [list, setList] = useState<Comment[] | null>(null);
+  const { snap, kid, parent, toast, checkVersion, demo } = useApp();
+  const [list, setList] = useState<Comment[] | null>(() => (demo ? demoComments(date, snap.me.user_id) : null));
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (demo) return;
     let alive = true;
     const load = () =>
       commentsAction(date)
@@ -165,10 +167,16 @@ function Thread({ date }: { date: string }) {
       alive = false;
       window.clearInterval(id);
     };
-  }, [date, checkVersion]);
+  }, [date, checkVersion, demo]);
 
   const send = async () => {
     if (!body.trim() || sending) return;
+    if (demo) {
+      const role = parent ? "parent" : snap.me.role;
+      setList((l) => [...(l ?? []), { id: String(Date.now()), date, author_id: snap.me.user_id, author_name: parent ? snap.me.display_name : "ミサキ", author_role: role, body: body.trim(), created_at: new Date().toISOString() }]);
+      setBody("");
+      return;
+    }
     setSending(true);
     try {
       const r = await postCommentAction(date, body);

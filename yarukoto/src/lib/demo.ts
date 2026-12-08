@@ -1,5 +1,5 @@
-// 開発サーバーで見た目を確かめるための見本データ（Supabase 未接続のときだけ使う）
-import { addDays, jstToday, weekday, type Check, type Role, type Snapshot, type Task } from "./model";
+// 見た目を確かめるための見本データ（/demo と、Supabase 未接続の開発サーバーで使う）
+import { addDays, jstToday, weekday, type Check, type Comment, type Role, type Snapshot, type Task } from "./model";
 
 export function demoSnapshot(role: Role): Snapshot {
   const today = jstToday();
@@ -26,7 +26,7 @@ export function demoSnapshot(role: Role): Snapshot {
   checks.push({ task_id: "t11", date: today, category: "help", points: 0, status: "applied", checked_at: today });
   checks.push({ task_id: "t7", date: today, category: "learn", points: 10, status: "approved", checked_at: today });
   return {
-    me: { user_id: "demo", email: "demo@example.com", role, display_name: role === "parent" ? "おとうさん" : "むすめ", family_id: "f", family_name: "見本の家", has_pin: true, parent_unlocked_until: null, today },
+    me: { user_id: "demo", email: "demo@example.com", role, display_name: role === "parent" ? "おとうさん" : "ミサキ", family_id: "f", family_name: "見本の家", has_pin: true, parent_unlocked_until: null, today },
     month: today.slice(0, 7),
     tasks,
     checks,
@@ -48,4 +48,19 @@ export function demoSnapshot(role: Role): Snapshot {
       { email: "kid@example.com", role: "child", display_name: "むすめ" },
     ],
   };
+}
+
+/** デモのチャット（見本） */
+export function demoComments(date: string, me: string): Comment[] {
+  const today = jstToday();
+  if (date === today) {
+    return [
+      { id: "c1", date, author_id: "p", author_name: "おとうさん", author_role: "parent", body: "今日はドラムの日だね。がんばって！", created_at: `${date}T07:30:00+09:00` },
+      { id: "c2", date, author_id: me, author_name: "ミサキ", author_role: "child", body: "がんばる！ドリルおわったよ", created_at: `${date}T17:05:00+09:00` },
+    ];
+  }
+  if (date === addDays(today, -2)) {
+    return [{ id: "c3", date, author_id: "p", author_name: "おかあさん", author_role: "parent", body: "アトリエがあるので、学ぼうはお休みでOK", created_at: `${date}T08:00:00+09:00` }];
+  }
+  return [];
 }

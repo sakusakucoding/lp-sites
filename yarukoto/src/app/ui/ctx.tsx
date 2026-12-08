@@ -25,6 +25,8 @@ export type Ctx = {
   toast: (s: string) => void;
   /** 新しい版が出ていたら読み込み直す（読み込み直すなら true） */
   checkVersion: () => Promise<boolean>;
+  /** 確認用のデモ（見本データ。操作しても保存しない） */
+  demo: boolean;
 };
 
 export const AppCtx = createContext<Ctx | null>(null);

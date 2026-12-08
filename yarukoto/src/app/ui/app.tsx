@@ -16,7 +16,7 @@ import { PinPad } from "./pin";
 
 type View = "cal" | "inbox" | "tasks" | "pts" | "set";
 
-export function App({ initial }: { initial: Snapshot }) {
+export function App({ initial, demo = false }: { initial: Snapshot; demo?: boolean }) {
   const [snap, setSnap] = useState(initial);
   const [view, setView] = useState<View>("cal");
   const [overlay, setOverlay] = useState<Overlay>(null);
@@ -40,6 +40,7 @@ export function App({ initial }: { initial: Snapshot }) {
   // 新しい版が公開されたら、開いたままの古い画面を読み込み直す（古い画面からの操作はサーバーが受け付けないため）
   const version = useRef<string | null>(null);
   const checkVersion = useCallback(async () => {
+    if (demo) return false;
     try {
       const r = await fetch("/api/version", { cache: "no-store" });
       const { v } = (await r.json()) as { v: string };
@@ -52,12 +53,16 @@ export function App({ initial }: { initial: Snapshot }) {
       // 電波がないときは何もしない
     }
     return false;
-  }, []);
+  }, [demo]);
   useEffect(() => {
     void checkVersion();
   }, [checkVersion]);
 
   const act = useCallback<Ctx["act"]>(async (fn, opts) => {
+    if (demo) {
+      toast("デモなので保存されません");
+      return null;
+    }
     setBusy(true);
     try {
       const r = await fn();
@@ -76,12 +81,13 @@ export function App({ initial }: { initial: Snapshot }) {
     } finally {
       setBusy(false);
     }
-  }, [toast, checkVersion]);
+  }, [toast, checkVersion, demo]);
 
   const setMonth = useCallback((ym: string) => void act(() => refreshAction(ym)), [act]);
 
   // 日本時間の0時をまたいだら、今日を切り替える。PIN の切り替えの期限が来たら子どもの画面にもどす
   useEffect(() => {
+    if (demo) return;
     const id = window.setInterval(() => {
       setNow(Date.now());
       if (jstToday() !== snap.me.today) void act(() => refreshAction(monthRef.current));
@@ -97,7 +103,7 @@ export function App({ initial }: { initial: Snapshot }) {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onShow);
     };
-  }, [act, checkVersion, snap.me.today]);
+  }, [act, checkVersion, snap.me.today, demo]);
 
   useEffect(() => {
     document.body.dataset.mode = parent ? "parent" : "kid";
@@ -120,7 +126,7 @@ export function App({ initial }: { initial: Snapshot }) {
     : [["cal", "カレンダー", "cal"], ["pts", "ポイント", "gift"]];
   const current = tabs.some((t) => t[0] === view) ? view : "cal";
 
-  const ctx: Ctx = { snap, parent, kid, today: snap.me.today, busy, act, setOverlay, setMonth, toast, checkVersion };
+  const ctx: Ctx = { snap, parent, kid, today: snap.me.today, busy, act, setOverlay, setMonth, toast, checkVersion, demo };
 
   const toKid = () => {
     setView("cal");

@@ -50,6 +50,7 @@
 ```bash
 npm install
 npm run dev        # Supabase 未接続なら見本データで表示（/?demo=parent で親の画面）
+# 本番の確認用デモ：/demo（子ども）、/demo?role=parent（親）。見本データで、操作しても保存しない
 npm test           # 日付・花丸・ゲームOK の単体テスト
 npm run test:db    # マイグレーションをローカルの使い捨て Postgres に入れて、権限・PIN・承認・交換を確かめる
 npx tsc --noEmit && npx eslint src && npm run build

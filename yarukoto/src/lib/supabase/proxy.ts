@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { supabaseEnv } from "./env";
 
 // ログインしなくても開けるページ
-const PUBLIC = ["/login", "/auth"];
+const PUBLIC = ["/login", "/auth", "/demo"];
 
 /** リクエストごとにセッションを更新し（娘さんのスマホはログインしたまま使う）、未ログインならログインへ回す */
 export async function updateSession(request: NextRequest) {
