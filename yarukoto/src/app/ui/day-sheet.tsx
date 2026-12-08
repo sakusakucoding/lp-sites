@@ -25,7 +25,8 @@ export function DaySheet({ date }: { date: string }) {
   const game = gameOK(snap.results, date);
   const canCheck = !fut && (parent || date === today);
   const canAdd = parent ? date >= today : date === today;
-  const pending = [...checks.values()].filter((c) => c.status === "applied").length;
+  // まとめて承認できるのは親のやることだけ（子どもが足した項目は1件ずつポイントを決めて承認）
+  const pending = [...checks.values()].filter((c) => c.status === "applied" && list.find((t) => t.id === c.task_id)?.added_role !== "child").length;
 
   const toggle = (c: Category) => setOpen((s) => {
     const n = new Set(s);
@@ -47,7 +48,7 @@ export function DaySheet({ date }: { date: string }) {
           {CATS.map((c) => <span key={c} className={`${c} ${cats.has(c) ? "on" : wait.has(c) ? "wait" : ""}`}><Icon name={cats.has(c) ? "check" : c} />{kid ? CAT_KID[c] : CAT_NAME[c]}{!cats.has(c) && wait.has(c) && <small>{kid ? "OK待ち" : "承認待ち"}</small>}</span>)}
         </div>
       ) : null}
-      {kid && !ok && !fut && date === today && <p className="sub" style={{ margin: "0 0 8px" }}>3つの種類から1つずつチェックして、おうちの人がOKすると花丸。明日はゲームOK！</p>}
+      {!ok && !fut && <p className="sub" style={{ margin: "0 0 8px" }}>やることをコンプリートすると花丸がもらえるよ！</p>}
 
       {CATS.map((c) => (
         <CategoryBlock key={c} date={date} cat={c} tasks={list.filter((t) => t.category === c)} checks={checks}
@@ -94,7 +95,7 @@ function CategoryBlock({ date, cat, tasks, checks, open, onToggle, canCheck, can
 function TaskRow({ date, task, check, canCheck }: { date: string; task: Task; check?: { status: string; points: number }; canCheck: boolean }) {
   const { snap, kid, parent, act } = useApp();
   const kidAdded = task.added_role === "child";
-  const [pts, setPts] = useState(String(kidAdded && !check?.points ? 5 : check?.points ?? task.points));
+  const [pts, setPts] = useState(String(kidAdded && !check?.points ? 10 : check?.points ?? task.points));
   const st = check?.status;
   const onTap = () => {
     if (!canCheck) return;

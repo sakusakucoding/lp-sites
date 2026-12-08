@@ -12,13 +12,16 @@ export function ApprovalsView() {
   const { snap, act, setOverlay } = useApp();
   const pending = snap.checks.filter((c) => c.status === "applied").sort((a, b) => b.date.localeCompare(a.date) || a.checked_at.localeCompare(b.checked_at));
   const dates = [...new Set(pending.map((c) => c.date))];
+  // 子どもが足した項目は1件ずつポイントを決めるので、まとめて承認には含めない
+  const kidAdded = new Set(snap.tasks.filter((t) => t.added_role === "child").map((t) => t.id));
+  const bulk = pending.filter((c) => !kidAdded.has(c.task_id)).length;
   const requests = snap.redemptions.filter((r) => r.status === "requested");
   return (
     <>
       <section className="card">
         <div className="hd">
           <h2>承認待ちのチェック</h2>
-          {pending.length > 1 && <button className="btn sm" onClick={() => act(() => approveAllAction(snap.month, null), { ok: "まとめて承認しました" })}>すべて承認</button>}
+          {bulk > 1 && <button className="btn sm" onClick={() => act(() => approveAllAction(snap.month, null), { ok: "まとめて承認しました" })}>{bulk === pending.length ? "すべて承認" : `${bulk}件をまとめて承認`}</button>}
         </div>
         <p className="sub">娘さんのチェックは申請済み（仮）です。承認するとポイントが確定します。当日でも翌日以降でも承認できます。</p>
         {!pending.length && <p className="empty" style={{ marginTop: 12 }}>承認待ちはありません。</p>}
@@ -58,7 +61,7 @@ function PendingRow({ c }: { c: Check }) {
   const { snap, act } = useApp();
   const t = snap.tasks.find((x) => x.id === c.task_id);
   const kidAdded = t?.added_role === "child";
-  const [pts, setPts] = useState(String(kidAdded && c.points === 0 ? 5 : c.points));
+  const [pts, setPts] = useState(String(kidAdded && c.points === 0 ? 10 : c.points));
   return (
     <div className={`irow ${c.category}`}>
       <span className="nm">{t?.name ?? "（消したやること）"}{kidAdded && <span className="badge" style={{ marginLeft: 6 }}>子どもが追加</span>}</span>

@@ -3,7 +3,7 @@
 
 export type Category = "help" | "learn" | "try";
 export const CATS: Category[] = ["help", "learn", "try"];
-export const CAT_NAME: Record<Category, string> = { help: "家のおてつだい", learn: "学ぼう", try: "やってみよう" };
+export const CAT_NAME: Record<Category, string> = { help: "家のお手伝い", learn: "学ぼう", try: "やってみよう" };
 export const CAT_KID: Record<Category, string> = { help: "家のお手伝い", learn: "学ぼう", try: "やってみよう" };
 
 export type Role = "parent" | "child";
