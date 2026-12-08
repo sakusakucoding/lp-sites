@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "やること",
     start_url: "/",
     display: "standalone",
-    background_color: "#f9f8f4",
+    background_color: "#fff3c4",
     theme_color: "#ff5c8a",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
