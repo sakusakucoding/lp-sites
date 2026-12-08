@@ -1,0 +1,171 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { db, loadComments, loadSnapshot } from "@/lib/data";
+import { CATS, isDate, isMonth, jstToday, type Category, type Comment, type Snapshot } from "@/lib/model";
+
+export type ActionResult = { ok: true; snap: Snapshot; settled?: boolean } | { ok: false; error: string; snap?: Snapshot };
+
+// DB の関数が返すエラーを、画面に出すことばにする
+function message(e: unknown): string {
+  const m = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : "";
+  if (m.includes("child can check only today") || m.includes("child can uncheck only today")) return "チェックできるのは きょうの ぶんだけ だよ";
+  if (m.includes("future date")) return "まだ先の日です";
+  if (m.includes("not enough points")) return "ポイントが たりないよ";
+  if (m.includes("parent account only")) return "親のアカウント（メールでログイン）からだけできます";
+  if (m.includes("parent only")) return "親の画面に切り替えてください（時間がたつと子どもの画面にもどります）";
+  if (m.includes("not scheduled")) return "この日のやることではありません";
+  if (m.includes("another family")) return "そのアドレスはほかの家族で使われています";
+  if (m.includes("cannot remove yourself") || m.includes("cannot demote yourself")) return "自分自身は変えられません";
+  if (m.includes("pin must be 4 digits")) return "番号は数字4けたです";
+  if (m.includes("not a family member")) return "家族の一覧に入っていません";
+  console.error("ykc action", m);
+  return "うまくいきませんでした。もう一度ためしてください";
+}
+
+/** RPC を1つ呼んで、最新の画面データを返す */
+async function run(month: unknown, fn: string, args: Record<string, unknown> = {}): Promise<ActionResult> {
+  const ym = isMonth(month) ? month : jstToday().slice(0, 7);
+  const supabase = await db();
+  const { data, error } = await supabase.rpc(fn, args);
+  const snap = await loadSnapshot(supabase, ym);
+  if (!snap) redirect("/login");
+  if (error) return { ok: false, error: message(error), snap };
+  const settled = data === true || (data && typeof data === "object" && (data as { settled?: boolean }).settled === true);
+  return { ok: true, snap, settled: Boolean(settled) };
+}
+
+const cat = (c: unknown): Category => (CATS.includes(c as Category) ? (c as Category) : "help");
+const date = (d: unknown) => {
+  if (!isDate(d)) throw new Error("bad date");
+  return d;
+};
+const text = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
+const int = (n: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(n) || 0)));
+
+export async function refreshAction(month: string): Promise<ActionResult> {
+  const supabase = await db();
+  const snap = await loadSnapshot(supabase, isMonth(month) ? month : jstToday().slice(0, 7));
+  if (!snap) redirect("/login");
+  return { ok: true, snap };
+}
+
+// ---- チェック・承認
+export async function checkAction(month: string, taskId: string, d: string) {
+  return run(month, "ykc_check", { p_task: taskId, p_date: date(d) });
+}
+export async function uncheckAction(month: string, taskId: string, d: string) {
+  return run(month, "ykc_uncheck", { p_task: taskId, p_date: date(d) });
+}
+export async function approveAction(month: string, taskId: string, d: string, points: number | null) {
+  return run(month, "ykc_approve", { p_task: taskId, p_date: date(d), p_points: points == null ? null : int(points, 0, 1000) });
+}
+export async function unapproveAction(month: string, taskId: string, d: string) {
+  return run(month, "ykc_unapprove", { p_task: taskId, p_date: date(d) });
+}
+export async function approveAllAction(month: string, d: string | null) {
+  return run(month, "ykc_approve_all", { p_date: d ? date(d) : null });
+}
+export async function addDayTaskAction(month: string, d: string, name: string, category: string, points: number | null) {
+  const nm = text(name, 20);
+  if (!nm) return { ok: false, error: "なまえを いれてね" } as ActionResult;
+  return run(month, "ykc_add_day_task", { p_date: date(d), p_name: nm, p_category: cat(category), p_points: points == null ? null : int(points, 0, 1000) });
+}
+export async function markAchievedAction(month: string, d: string, on: boolean) {
+  return run(month, on ? "ykc_mark_achieved" : "ykc_unmark_achieved", { p_date: date(d) });
+}
+
+// ---- やることのマスタ
+export async function saveTaskAction(month: string, input: { id: string | null; name: string; category: string; points: number; weekdays: number[]; onlyDate: string | null }) {
+  const nm = text(input.name, 20);
+  if (!nm) return { ok: false, error: "名前を入れてください" } as ActionResult;
+  const days = [...new Set((input.weekdays ?? []).map(Number).filter((w) => w >= 0 && w <= 6))];
+  if (!days.length && !isDate(input.onlyDate)) return { ok: false, error: "曜日を1つ以上選んでください" } as ActionResult;
+  return run(month, "ykc_upsert_task", {
+    p_id: input.id || null, p_name: nm, p_category: cat(input.category), p_points: int(input.points, 0, 1000),
+    p_weekdays: days, p_only_date: days.length ? null : input.onlyDate,
+  });
+}
+export async function archiveTaskAction(month: string, id: string) {
+  return run(month, "ykc_archive_task", { p_id: id });
+}
+
+// ---- 連絡帳
+export async function commentsAction(d: string): Promise<Comment[]> {
+  return loadComments(await db(), date(d));
+}
+export async function postCommentAction(d: string, body: string): Promise<{ ok: boolean; error?: string; comments: Comment[] }> {
+  const supabase = await db();
+  const b = text(body, 500);
+  let error: string | undefined;
+  if (b) {
+    const r = await supabase.rpc("ykc_post_comment", { p_date: date(d), p_body: b });
+    if (r.error) error = message(r.error);
+  }
+  return { ok: !error, error, comments: await loadComments(supabase, date(d)) };
+}
+export async function deleteCommentAction(d: string, id: string) {
+  const supabase = await db();
+  const r = await supabase.rpc("ykc_delete_comment", { p_id: id });
+  return { ok: !r.error, error: r.error ? message(r.error) : undefined, comments: await loadComments(supabase, date(d)) };
+}
+
+// ---- 交換
+export async function requestRewardAction(month: string, rewardId: string) {
+  return run(month, "ykc_request_reward", { p_reward: rewardId });
+}
+export async function cancelRequestAction(month: string, id: string) {
+  return run(month, "ykc_cancel_request", { p_id: id });
+}
+export async function decideRequestAction(month: string, id: string, approve: boolean) {
+  return run(month, "ykc_decide_request", { p_id: id, p_approve: approve });
+}
+export async function saveRewardAction(month: string, input: { id: string | null; name: string; cost: number; note: string }) {
+  const nm = text(input.name, 30);
+  if (!nm) return { ok: false, error: "名前を入れてください" } as ActionResult;
+  return run(month, "ykc_upsert_reward", { p_id: input.id || null, p_name: nm, p_cost: int(input.cost, 1, 100000), p_note: text(input.note, 60) });
+}
+export async function archiveRewardAction(month: string, id: string) {
+  return run(month, "ykc_archive_reward", { p_id: id });
+}
+
+// ---- 親画面への切り替え（PIN）
+export async function unlockAction(month: string, pin: string): Promise<ActionResult & { reason?: string; lockedUntil?: string }> {
+  const supabase = await db();
+  const { data, error } = await supabase.rpc("ykc_unlock_parent", { p_pin: String(pin).slice(0, 4) });
+  const snap = await loadSnapshot(supabase, isMonth(month) ? month : jstToday().slice(0, 7));
+  if (!snap) redirect("/login");
+  if (error) return { ok: false, error: message(error), snap };
+  const r = data as { ok: boolean; reason?: string; locked_until?: string };
+  if (r.ok) return { ok: true, snap };
+  const error2 = r.reason === "no_pin" ? "番号がまだ決まっていません。親のスマホでメールログインして決めてください"
+    : r.reason === "locked" ? "まちがいが続いたので、しばらく入れません"
+    : "番号がちがいます";
+  return { ok: false, error: error2, snap, reason: r.reason, lockedUntil: r.locked_until };
+}
+export async function lockAction(month: string) {
+  return run(month, "ykc_lock_parent");
+}
+export async function setPinAction(month: string, pin: string) {
+  if (!/^\d{4}$/.test(pin)) return { ok: false, error: "番号は数字4けたです" } as ActionResult;
+  return run(month, "ykc_set_pin", { p_pin: pin });
+}
+
+// ---- 家族のメンバー（親のアカウントだけ）
+export async function saveMemberAction(month: string, email: string, role: string, name: string) {
+  const e = text(email, 200).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { ok: false, error: "メールアドレスを確認してください" } as ActionResult;
+  const nm = text(name, 20);
+  if (!nm) return { ok: false, error: "呼び名を入れてください" } as ActionResult;
+  return run(month, "ykc_upsert_member", { p_email: e, p_role: role === "parent" ? "parent" : "child", p_name: nm });
+}
+export async function removeMemberAction(month: string, email: string) {
+  return run(month, "ykc_remove_member", { p_email: email });
+}
+
+export async function signOutAction() {
+  const supabase = await db();
+  await supabase.rpc("ykc_lock_parent");
+  await supabase.auth.signOut();
+  redirect("/login");
+}

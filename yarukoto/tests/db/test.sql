@@ -1,0 +1,237 @@
+-- やることカレンダーの DB テスト（ローカルの使い捨て Postgres で流す: npm run test:db）
+\set ON_ERROR_STOP 1
+
+-- 失敗するはずの SQL が失敗するか
+create function public.t_fails(q text) returns boolean language plpgsql as $$
+begin
+  execute q;
+  return false;
+exception when others then
+  return true;
+end;
+$$;
+create function public.t_assert(ok boolean, msg text) returns void language plpgsql as $$
+begin
+  if ok is distinct from true then raise exception 'ASSERT FAILED: %', msg; end if;
+end;
+$$;
+
+-- 利用者: 親A(papa)・親B(mama)・子(kid)・ほかの家族の親(other)・一覧にない人(stranger)・メール未確認(unconfirmed)
+insert into auth.users values
+  ('00000000-0000-0000-0000-00000000000a', 'Papa@example.com', now()),
+  ('00000000-0000-0000-0000-00000000000b', 'mama@example.com', now()),
+  ('00000000-0000-0000-0000-00000000000c', 'kid@example.com', now()),
+  ('00000000-0000-0000-0000-00000000000d', 'other@example.com', now()),
+  ('00000000-0000-0000-0000-00000000000e', 'stranger@example.com', now()),
+  ('00000000-0000-0000-0000-00000000000f', 'unconfirmed@example.com', null);
+
+select ykc_private.create_family('さくま家', 'papa@example.com', 'おとうさん') as fam \gset
+select ykc_private.create_family('よその家', 'other@example.com', 'よそ') as fam2 \gset
+insert into public.ykc_members values ('unconfirmed@example.com', :'fam', 'parent', '未確認', now());
+
+-- 初期データ
+select t_assert((select count(*) from ykc_tasks where family_id = :'fam') = 10, '初期のやることは10件');
+select t_assert((select points from ykc_tasks where family_id = :'fam' and name = '食器洗い') = 15, '食器洗いは15pt');
+select t_assert((select points from ykc_tasks where family_id = :'fam' and name = '金魚の餌やり') = 1, '金魚の餌やりは1pt');
+select t_assert((select count(*) from ykc_rewards where family_id = :'fam') = 4, '交換メニューは4件');
+select t_assert((select cost from ykc_rewards where family_id = :'fam' and name like '翌月のおこづかい%') = 1000, 'おこづかいは1000pt');
+
+select id as t_dish from ykc_tasks where family_id = :'fam' and name = '食器洗い' \gset
+select id as t_fish from ykc_tasks where family_id = :'fam' and name = '金魚の餌やり' \gset
+select id as t_drill from ykc_tasks where family_id = :'fam' and name = 'ドリル' \gset
+select id as t_drum from ykc_tasks where family_id = :'fam' and name = 'ドラム' \gset
+select id as t_other from ykc_tasks where family_id = :'fam2' limit 1 \gset
+select id as rw_dinner from ykc_rewards where family_id = :'fam' and cost = 50 and note is null \gset
+select id as rw_money from ykc_rewards where family_id = :'fam' and cost = 1000 \gset
+select ykc_private.today() as today \gset
+select (ykc_private.today() - 1) as yday \gset
+select (ykc_private.today() + 1) as tmrw \gset
+
+-- 日付は日本時間
+select t_assert(ykc_private.today() = (now() at time zone 'Asia/Tokyo')::date, '今日は日本時間');
+
+-- ===== 親が家族に娘さんと親Bを入れる（親のアカウント）
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_upsert_member('Kid@Example.com ', 'child', 'むすめ');
+select ykc_upsert_member('mama@example.com', 'parent', 'おかあさん');
+select t_assert(t_fails($q$ select ykc_upsert_member('other@example.com', 'child', 'x') $q$), 'よその家族のアドレスは入れられない');
+select t_assert(t_fails($q$ select ykc_upsert_member('papa@example.com', 'child', 'x') $q$), '自分を子どもにはできない');
+select t_assert((select count(*) from ykc_members) = 4, '親Aは家族4人（未確認を含む）だけ見える');
+select t_assert((ykc_me() ->> 'role') = 'parent', 'ykc_me: 親');
+select t_assert(not (ykc_me() ->> 'has_pin')::boolean, 'PIN はまだない');
+select ykc_set_pin('2580');
+select t_assert(t_fails($q$ select ykc_set_pin('12a4') $q$), 'PIN は数字4桁');
+select t_assert(t_fails($q$ select * from ykc_families $q$), '家族テーブル（PIN）は直接読めない');
+select t_assert(t_fails($q$ insert into ykc_tasks(family_id,name,category,weekdays) values ('$q$ || :'fam' || $q$','x','help','{1}') $q$), 'テーブルへ直接書けない');
+reset role;
+
+select t_assert(ykc_can_sign_up('KID@example.com'), '一覧にある人は登録できる');
+select t_assert(not ykc_can_sign_up('stranger@example.com'), '一覧にない人は登録できない');
+
+-- ===== 一覧にない人・メール未確認の人は何も見えない
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
+select t_assert((select count(*) from ykc_tasks) = 0, '一覧にない人はやることが見えない');
+select t_assert(ykc_me() is null, '一覧にない人は ykc_me が null');
+select t_assert(t_fails($q$ select ykc_check('$q$ || :'t_dish' || $q$', ykc_private.today()) $q$), '一覧にない人はチェックできない');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000f', false);
+select t_assert((select count(*) from ykc_tasks) = 0, 'メール未確認の人は見えない');
+reset role;
+
+-- ===== 娘さん
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert((ykc_me() ->> 'role') = 'child', 'ykc_me: 子ども');
+select t_assert((select count(*) from ykc_tasks) = 10, '娘さんは自分の家族のやることだけ見える');
+select t_assert(t_fails($q$ select ykc_check('$q$ || :'t_other' || $q$', ykc_private.today()) $q$), 'よその家族のやることはチェックできない');
+select t_assert(t_fails($q$ select ykc_check('$q$ || :'t_dish' || $q$', ykc_private.today() - 1) $q$), '娘さんは昨日の分をチェックできない');
+select t_assert(t_fails($q$ select ykc_check('$q$ || :'t_dish' || $q$', ykc_private.today() + 1) $q$), '明日の分はチェックできない');
+select t_assert(t_fails($q$ select ykc_approve('$q$ || :'t_dish' || $q$', ykc_private.today()) $q$), '娘さんは承認できない');
+select t_assert(t_fails($q$ select ykc_set_pin('0000') $q$), '娘さんは PIN を変えられない');
+
+-- 家のおてつだい・学ぼうまでは花丸にならない
+select t_assert(not ykc_check(:'t_dish', :'today'), '1つ目ではまだ');
+select t_assert(not ykc_check(:'t_fish', :'today'), '同じ種類の2つ目ではまだ');
+select t_assert(not ykc_check(:'t_drill', :'today'), '2種類ではまだ');
+select t_assert((select status from ykc_checks where task_id = :'t_dish' and date = :'today') = 'applied', '娘さんのチェックは申請済み');
+select t_assert((ykc_points() ->> 'earned')::int = 0, '承認前はポイント0');
+select t_assert((ykc_points() ->> 'pending')::int = 26, '申請中は 15+1+10');
+-- 3種類目で花丸が確定
+select t_assert(ykc_check(:'t_drum', :'today'), '3種類そろって花丸');
+select t_assert(exists (select 1 from ykc_day_results where date = :'today'), '花丸の記録がある');
+-- チェックを外しても花丸はそのまま
+select ykc_uncheck(:'t_drum', :'today');
+select t_assert(exists (select 1 from ykc_day_results where date = :'today'), 'チェックを外しても花丸は消えない');
+select t_assert(not ykc_check(:'t_drum', :'today'), '付け直しても「新しく確定」にはならない');
+
+-- ほかにやったことを足す（0pt・申請済み）
+select ykc_add_day_task(:'today', '玄関そうじ', 'help') ->> 'id' as t_kid \gset
+select t_assert((select status from ykc_checks where task_id = :'t_kid') = 'applied', '足した項目は申請済み');
+select t_assert((select added_role from ykc_tasks where id = :'t_kid') = 'child', '足した人は子ども');
+select t_assert(t_fails($q$ select ykc_add_day_task(ykc_private.today() + 1, 'x', 'help') $q$), '娘さんは明日に足せない');
+
+-- 連絡帳
+select ykc_post_comment(:'today', 'きょうは ドラムが たのしかった') as c_kid \gset
+reset role;
+
+-- ===== PIN で親画面へ（娘さんのスマホ）
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert((ykc_unlock_parent('1111') ->> 'reason') = 'wrong', 'ちがう PIN');
+select t_assert(t_fails($q$ select ykc_approve_all() $q$), 'ちがう PIN では親になれない');
+select t_assert((ykc_unlock_parent('2580') ->> 'ok')::boolean, '正しい PIN');
+select t_assert((ykc_me() ->> 'parent_unlocked_until') is not null, '切り替え中');
+select t_assert(t_fails($q$ select ykc_set_pin('0000') $q$), 'PIN 切り替え中でも PIN の再設定はできない（親のメールログインだけ）');
+select t_assert(t_fails($q$ select ykc_upsert_member('x@example.com','child','x') $q$), 'PIN 切り替え中はメンバーを変えられない');
+-- 子どもが足した項目にポイントを付けて承認
+select ykc_approve(:'t_kid', :'today', 5);
+select t_assert((ykc_points() ->> 'earned')::int = 5, '承認した5ptが確定');
+select t_assert(ykc_approve_all(:'today') = 4, '今日の残り4件をまとめて承認');
+select t_assert((ykc_points() ->> 'earned')::int = 41, '15+1+10+10+5');
+select t_assert((ykc_points() ->> 'pending')::int = 0, '申請中はなし');
+-- 親として連絡帳に書く
+select ykc_post_comment(:'today', 'アトリエがあるので、学ぼうは免除です') as c_parent \gset
+select t_assert((select author_role from ykc_daily_comments where id = :'c_parent') = 'parent', 'PIN 切り替え中は親として書く');
+select t_assert((select author_name from ykc_daily_comments where id = :'c_parent') = 'おうちのひと', '名前はおうちのひと');
+-- 昨日の分を親が直す（そのまま承認済み）
+select t_assert(not ykc_check(:'t_dish', :'yday'), '昨日の食器洗い');
+select t_assert((select status from ykc_checks where task_id = :'t_dish' and date = :'yday') = 'approved', '親のチェックは承認済み');
+-- 昨日は免除の日として手で花丸
+select ykc_mark_achieved(:'yday');
+select t_assert((select manual from ykc_day_results where date = :'yday'), '手で付けた花丸');
+select t_assert(t_fails($q$ select ykc_mark_achieved(ykc_private.today() + 1) $q$), '明日に花丸は付けられない');
+-- 条件で付いた花丸は親でも消せない
+select ykc_unmark_achieved(:'today');
+select t_assert(exists (select 1 from ykc_day_results where date = :'today'), '条件で付いた花丸は消えない');
+select ykc_lock_parent();
+select t_assert(t_fails($q$ select ykc_approve_all() $q$), 'こどもにもどしたら親の操作はできない');
+reset role;
+
+-- PIN のロック（5回まちがえると15分）
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select ykc_unlock_parent('0000'), ykc_unlock_parent('0000'), ykc_unlock_parent('0000'), ykc_unlock_parent('0000');
+select t_assert((ykc_unlock_parent('0000') ->> 'reason') = 'locked', '5回目でロック');
+select t_assert((ykc_unlock_parent('2580') ->> 'reason') = 'locked', 'ロック中は正しい PIN でも入れない');
+reset role;
+-- 親がメールでログインして PIN を再設定するとロックも解ける
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select ykc_set_pin('1357');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert((ykc_unlock_parent('2580') ->> 'reason') = 'wrong', '古い PIN はもう使えない');
+select t_assert((ykc_unlock_parent('1357') ->> 'ok')::boolean, '新しい PIN で入れる');
+select ykc_lock_parent();
+reset role;
+
+-- ===== 交換（承認済み 41 + 昨日の食器洗い 15 = 56pt）
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert((ykc_points() ->> 'earned')::int = 56, '承認済みは56pt');
+select t_assert(t_fails($q$ select ykc_request_reward('$q$ || :'rw_money' || $q$') $q$), 'ポイントが足りない特典は申請できない');
+select ykc_request_reward(:'rw_dinner') as req1 \gset
+select t_assert((ykc_points() ->> 'available')::int = 6, '申請中の50ptは使えない');
+select t_assert((ykc_points() ->> 'balance')::int = 56, '承認前は残高は減らない');
+select t_assert(t_fails($q$ select ykc_request_reward('$q$ || :'rw_dinner' || $q$') $q$), '申請中の分を差し引くと足りない');
+select t_assert(t_fails($q$ select ykc_decide_request('$q$ || :'req1' || $q$', true) $q$), '娘さんは自分で承認できない');
+select t_assert(t_fails($q$ select ykc_upsert_reward(null, 'x', 1) $q$), '娘さんはメニューを変えられない');
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select ykc_decide_request(:'req1', true);
+select t_assert((ykc_points() ->> 'balance')::int = 6, '承認で50pt減る');
+select t_assert((ykc_points() ->> 'spent')::int = 50, '使ったのは50pt');
+select ykc_upsert_reward(null, 'シール1まい', 5, 'ためし') as rw_seal \gset
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select ykc_request_reward(:'rw_seal') as req2 \gset
+select ykc_cancel_request(:'req2');
+select t_assert((select status from ykc_redemptions where id = :'req2') = 'cancelled', '取り下げ');
+select ykc_request_reward(:'rw_seal') as req3 \gset
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_decide_request(:'req3', false);
+select t_assert((select status from ykc_redemptions where id = :'req3') = 'rejected', '見送り');
+select t_assert((ykc_points() ->> 'available')::int = 6, '見送りではポイントは減らない');
+select t_assert(t_fails($q$ select ykc_decide_request('$q$ || :'req3' || $q$', true) $q$), '決めた申請はもう変えられない');
+-- 承認済みを外すと確定ポイントも減る（親の修正）
+select ykc_unapprove(:'t_dish', :'yday');
+select t_assert((ykc_points() ->> 'pending')::int = 15, '承認を取り消すと申請中にもどる');
+select ykc_approve(:'t_dish', :'yday');
+-- やることのマスタを変えても過去のポイントは変わらない
+select ykc_upsert_task(:'t_dish', '食器洗い', 'help', 99, '{1,3}');
+select t_assert((ykc_points() ->> 'earned')::int = 56, 'マスタを変えても確定ポイントは同じ');
+select t_assert(exists (select 1 from ykc_day_results where date = ykc_private.today()), 'マスタを変えても花丸はそのまま');
+select ykc_archive_task(:'t_fish');
+reset role;
+select t_assert(not exists (select 1 from ykc_private.scheduled(:'fam', ykc_private.today()) s where s.id = :'t_fish'), '消したやることは予定に出ない');
+
+-- 娘さんのコメントは娘さんが消せる。親のコメントは消せない
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select ykc_delete_comment(:'c_parent');
+select t_assert(exists (select 1 from ykc_daily_comments where id = :'c_parent'), '娘さんは親のコメントを消せない');
+select ykc_delete_comment(:'c_kid');
+select t_assert(not exists (select 1 from ykc_daily_comments where id = :'c_kid'), '娘さんは自分のコメントを消せる');
+reset role;
+
+-- よその家族からは見えない
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select t_assert((select count(*) from ykc_checks) = 0, 'よその家族のチェックは見えない');
+select t_assert((select count(*) from ykc_daily_comments) = 0, 'よその家族の連絡帳は見えない');
+select t_assert((select count(*) from ykc_members) = 1, 'よその家族のメンバーは見えない');
+reset role;
+
+-- anon は何もできない
+set role anon;
+select t_assert(t_fails($q$ select * from ykc_tasks $q$) or (select count(*) from ykc_tasks) = 0, 'anon は読めない');
+select t_assert(t_fails($q$ select ykc_me() $q$), 'anon は ykc_me を呼べない');
+reset role;
+
+\echo OK
