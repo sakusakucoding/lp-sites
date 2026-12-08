@@ -107,7 +107,7 @@ export function App({ initial }: { initial: Snapshot }) {
     <AppCtx.Provider value={ctx}>
       <div className="app">
         <header className="top">
-          <div className="logo"><Hanamaru className="logo-st" />やることカレンダー</div>
+          <div className="logo"><img className="logo-st" src="/logo-64.png" alt="" />やることカレンダー</div>
           {childAccount ? (
             <div className="mode">
               <button aria-pressed={kid} onClick={() => parent && toKid()}>こども</button>

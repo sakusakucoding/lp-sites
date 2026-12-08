@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { LoginForm } from "./login-form";
-import { Hanamaru } from "@/app/ui/hanamaru";
 
 export const metadata: Metadata = { title: "ログイン" };
 
@@ -8,7 +7,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { error } = await searchParams;
   return (
     <main className="app">
-      <header className="top"><div className="logo"><Hanamaru className="logo-st" />やることカレンダー</div></header>
+      <header className="top"><div className="logo"><img className="logo-st" src="/logo-64.png" alt="" />やることカレンダー</div></header>
       <section className="card">
         <h2>ログイン</h2>
         <p className="sub">メールに届くリンクかコードでログインします。パスワードはいりません。</p>
