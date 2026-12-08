@@ -1,20 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { removeMemberAction, saveMemberAction, setPinAction, signOutAction } from "@/app/actions";
+import { useEffect, useState } from "react";
+import { pushSubscribeAction, pushUnsubscribeAction, removeMemberAction, saveMemberAction, signOutAction } from "@/app/actions";
 import { useApp } from "./ctx";
 
 export function SettingsView() {
   const { snap } = useApp();
-  const account = snap.me.role === "parent"; // 親のアカウント（メールログイン）。PIN で切り替え中の子どものスマホは false
+  const account = snap.me.role === "parent"; // 親のアカウント（メールログイン）
   return (
     <>
-      {account ? <PinCard /> : (
-        <section className="card">
-          <h2>親の番号（PIN）</h2>
-          <p className="sub">このスマホは娘さんのアカウントで、いまは番号で親の画面に切り替えています。番号の変更と家族の登録は、親のスマホからメールでログインして行ってください。</p>
-        </section>
-      )}
+      {account && <NotifyCard />}
       <section className="card">
         <h2>家族</h2>
         <p className="sub">{snap.me.family_name}。ここにあるアドレスだけがログインできます。娘さんのアカウントも、ここに入れたアドレスでログインします。</p>
@@ -39,22 +34,92 @@ export function SettingsView() {
   );
 }
 
-function PinCard() {
-  const { snap, act } = useApp();
-  const [pin, setPin] = useState("");
+const VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
+
+function b64url(s: string) {
+  const b = atob((s + "=".repeat((4 - (s.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+type NotifyState = "loading" | "unsupported" | "ios-home" | "denied" | "off" | "on";
+
+/** 毎日20時の「承認待ち」通知を、このスマホで受け取るか */
+function NotifyCard() {
+  const { demo, toast } = useApp();
+  const [state, setState] = useState<NotifyState>("loading");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const set = (s: NotifyState) => { if (alive) setState(s); };
+    (async () => {
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) || !VAPID) {
+        return set(ios && !standalone ? "ios-home" : "unsupported");
+      }
+      if (Notification.permission === "denied") return set("denied");
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      const sub = await reg.pushManager.getSubscription();
+      if (sub && !demo) {
+        // 登録をサーバーに送り直しておく（鍵が新しくなっていても受け取れるように）
+        const j = sub.toJSON();
+        void pushSubscribeAction({ endpoint: sub.endpoint, p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" });
+      }
+      set(sub ? "on" : "off");
+    })().catch(() => set("unsupported"));
+    return () => { alive = false; };
+  }, [demo]);
+
+  const turnOn = async () => {
+    if (demo) return toast("デモなので保存されません");
+    setBusy(true);
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") { setState(perm === "denied" ? "denied" : "off"); return; }
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription())
+        ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64url(VAPID) }));
+      const j = sub.toJSON();
+      const r = await pushSubscribeAction({ endpoint: sub.endpoint, p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" });
+      if (!r.ok) { toast(r.error ?? "うまくいきませんでした"); return; }
+      setState("on");
+      toast("通知をオンにしました");
+    } catch (e) {
+      console.error(e);
+      toast("通知をオンにできませんでした");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const turnOff = async () => {
+    if (demo) return toast("デモなので保存されません");
+    setBusy(true);
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub) {
+        await pushUnsubscribeAction(sub.endpoint);
+        await sub.unsubscribe();
+      }
+      setState("off");
+      toast("通知をオフにしました");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="card">
-      <h2>親の番号（PIN）</h2>
-      <p className="sub">娘さんのスマホから親の画面に切り替えるときの4桁の番号です。{snap.me.has_pin ? "忘れたときも、ここで新しい番号にできます（今の番号は聞きません）。" : "まだ決まっていません。"}5回まちがえると15分入れなくなります。</p>
-      <form className="add" style={{ marginTop: 8 }} onSubmit={async (e) => {
-        e.preventDefault();
-        const r = await act(() => setPinAction(snap.month, pin), { ok: "番号を保存しました" });
-        if (r?.ok) setPin("");
-      }}>
-        <input type="text" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" value={pin}
-          onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="新しい番号（4けた）" aria-label="新しい番号" />
-        <button className="btn sm" disabled={pin.length !== 4}>{snap.me.has_pin ? "番号を変える" : "番号を決める"}</button>
-      </form>
+      <h2>通知</h2>
+      <p className="sub">承認待ち（やることの申請・交換の申請）があるとき、毎日20時ごろにこのスマホへお知らせします。</p>
+      {state === "on" && <button className="btn sm ghost" disabled={busy} onClick={turnOff}>このスマホの通知をオフにする</button>}
+      {state === "off" && <button className="btn sm" disabled={busy} onClick={turnOn}>このスマホで通知を受け取る</button>}
+      {state === "ios-home" && <p className="sub">iPhone では、ホーム画面に追加したアプリから開くと通知をオンにできます（Safari の共有ボタン →「ホーム画面に追加」）。</p>}
+      {state === "denied" && <p className="sub">通知がブロックされています。スマホの設定で、このアプリ（またはブラウザ）の通知を許可してください。</p>}
+      {state === "unsupported" && <p className="sub">このブラウザでは通知を受け取れません。</p>}
     </section>
   );
 }

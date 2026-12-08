@@ -13,7 +13,7 @@ function message(e: unknown): string {
   if (m.includes("future date")) return "まだ先の日です";
   if (m.includes("not enough points")) return "ポイントが足りないよ";
   if (m.includes("parent account only")) return "親のアカウント（メールでログイン）からだけできます";
-  if (m.includes("parent only")) return "親の画面に切り替えてください（時間がたつと子どもの画面にもどります）";
+  if (m.includes("parent only")) return "親のアカウントからだけできます";
   if (m.includes("not scheduled")) return "この日のやることではありません";
   if (m.includes("another family")) return "そのアドレスはほかの家族で使われています";
   if (m.includes("cannot remove yourself") || m.includes("cannot demote yourself")) return "自分自身は変えられません";
@@ -129,27 +129,6 @@ export async function archiveRewardAction(month: string, id: string) {
   return run(month, "ykc_archive_reward", { p_id: id });
 }
 
-// ---- 親画面への切り替え（PIN）
-export async function unlockAction(month: string, pin: string): Promise<ActionResult & { reason?: string; lockedUntil?: string }> {
-  const supabase = await db();
-  const { data, error } = await supabase.rpc("ykc_unlock_parent", { p_pin: String(pin).slice(0, 4) });
-  const snap = await loadSnapshot(supabase, isMonth(month) ? month : jstToday().slice(0, 7));
-  if (!snap) redirect("/login");
-  if (error) return { ok: false, error: message(error), snap };
-  const r = data as { ok: boolean; reason?: string; locked_until?: string };
-  if (r.ok) return { ok: true, snap };
-  const error2 = r.reason === "no_pin" ? "番号がまだ決まっていません。親のスマホでメールログインして決めてください"
-    : r.reason === "locked" ? "まちがいが続いたので、しばらく入れません"
-    : "番号がちがいます";
-  return { ok: false, error: error2, snap, reason: r.reason, lockedUntil: r.locked_until };
-}
-export async function lockAction(month: string) {
-  return run(month, "ykc_lock_parent");
-}
-export async function setPinAction(month: string, pin: string) {
-  if (!/^\d{4}$/.test(pin)) return { ok: false, error: "番号は数字4けたです" } as ActionResult;
-  return run(month, "ykc_set_pin", { p_pin: pin });
-}
 
 // ---- 家族のメンバー（親のアカウントだけ）
 export async function saveMemberAction(month: string, email: string, role: string, name: string) {
@@ -161,6 +140,18 @@ export async function saveMemberAction(month: string, email: string, role: strin
 }
 export async function removeMemberAction(month: string, email: string) {
   return run(month, "ykc_remove_member", { p_email: email });
+}
+
+// ---- 通知（親のアカウントの端末だけ）
+export async function pushSubscribeAction(sub: { endpoint: string; p256dh: string; auth: string }): Promise<{ ok: boolean; error?: string }> {
+  const supabase = await db();
+  const { error } = await supabase.rpc("ykc_push_subscribe", { p_endpoint: text(sub.endpoint, 1000), p_p256dh: text(sub.p256dh, 200), p_auth: text(sub.auth, 100) });
+  return error ? { ok: false, error: message(error) } : { ok: true };
+}
+export async function pushUnsubscribeAction(endpoint: string): Promise<{ ok: boolean }> {
+  const supabase = await db();
+  const { error } = await supabase.rpc("ykc_push_unsubscribe", { p_endpoint: text(endpoint, 1000) });
+  return { ok: !error };
 }
 
 export async function signOutAction() {

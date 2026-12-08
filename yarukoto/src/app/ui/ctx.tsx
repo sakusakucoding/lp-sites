@@ -6,7 +6,6 @@ import type { Snapshot } from "@/lib/model";
 
 export type Overlay =
   | { type: "day"; date: string }
-  | { type: "pin" }
   | { type: "cele" }
   | { type: "task"; id: string | null }
   | { type: "reward"; id: string | null }

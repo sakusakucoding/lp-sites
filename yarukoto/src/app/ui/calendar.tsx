@@ -47,8 +47,7 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
     <section className={`card hello ${ok ? "ok" : ""}`}>
       <p className="big">{big}</p>
       <div className="row" style={{ marginTop: 6 }}>
-        <span className={`pass ${game ? "" : "off"}`}><Icon name="game" />{game ? "今日はゲームOK" : "今日はゲームお休み"}</span>
-        <span className={`pass ${ok ? "" : "off"}`}><Icon name="game" />{ok ? "明日もゲームOK" : "花丸で明日はゲームOK"}</span>
+        <span className={`pass ${game ? "" : "off"}`}><Icon name="game" />{game ? "今日はゲームOK" : "今日はゲームはお休みだよ"}</span>
       </div>
       <div className="row">
         <button className="btn ghost sm" onClick={() => setOverlay({ type: "day", date: today })}>今日を開く</button>

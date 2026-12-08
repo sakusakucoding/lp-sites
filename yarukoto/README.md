@@ -30,6 +30,10 @@
 - 新しい版を公開すると、開いたままの画面は `/api/version` を見て自動で読み込み直す
 - 親が親画面でチェックを付けた場合（つけ忘れの修正など）は、その場で承認済みになる
 - 初期のやることは全部「毎日」で入る。曜日は「やること」タブで直す
+- 親も自分のスマホを持っているので、娘さんのスマホから PIN で親画面に切り替える入口は外した（2026-12-08。DB の関数は残してある）
+- **通知**：親が「せってい」→「通知」でオンにした端末へ、承認待ち（やることの申請・交換の申請）があれば毎日20時ごろに Web Push で知らせる。
+  Vercel の定期実行（`vercel.json`、UTC 11:00）が `/api/cron/notify` を呼び、`CRON_SECRET` を合言葉に `ykc_push_digest` で宛先を読む
+  （合言葉の sha256 は `ykc_private.push_config`）。Hobby プランでは20時台のどこかで届く。iPhone はホーム画面に追加したアプリからだけオンにできる
 
 ## 使い始めるまで
 
@@ -40,9 +44,10 @@
    ```
    初期のやること10件と交換メニュー4件も一緒に入る
 3. **Vercel**：lp-sites から新しいプロジェクトを作り、Root Directory を `yarukoto` にする。環境変数
-   `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`（kanko の公開用キー）を入れる
+   `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`（kanko の公開用キー）を入れる。
+   通知用に `NEXT_PUBLIC_VAPID_PUBLIC_KEY`・`VAPID_PRIVATE_KEY`（`npx web-push generate-vapid-keys`）と `CRON_SECRET` も入れる
 4. **Supabase Auth の Redirect URLs** に `https://<このサイト>/auth/callback` を足す（Site URL やメール文面は kanko を使う他のサイトと共用なので変えない）
-5. 親がメールでログイン →「せってい」で PIN を決め、もう1人の親と娘さんのアドレスを家族に足す
+5. 親がメールでログイン →「せってい」でもう1人の親と娘さんのアドレスを家族に足し、通知をオンにする
 6. 娘さんのスマホでログイン（メールを親が受けるなら、届いたコードを娘さんのスマホに入れる）→ ホーム画面に追加
 
 ## 開発
@@ -61,4 +66,5 @@ npx tsc --noEmit && npx eslint src && npm run build
 - `src/lib/model.ts` … 型と、日付・予定・花丸の計算（DB と同じルール）
 - `src/lib/data.ts` … 画面データの読み込み（RLS で自分の家族だけ）
 - `src/app/actions.ts` … サーバーアクション（RPC を呼んで最新データを返す）
-- `src/app/ui/` … 画面（カレンダー・日付シート＋連絡帳・承認・やること・ポイント・せってい・PIN）
+- `src/app/ui/` … 画面（カレンダー・日付シート＋チャット・承認・やること・ポイント・せってい＋通知）
+- `src/app/api/cron/notify/` … 20時の通知（`public/sw.js` が受け取って表示する）

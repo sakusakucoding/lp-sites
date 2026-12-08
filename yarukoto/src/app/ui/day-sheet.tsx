@@ -49,7 +49,7 @@ export function DaySheet({ date }: { date: string }) {
           {CATS.map((c) => <span key={c} className={`${c} ${cats.has(c) ? "on" : wait.has(c) ? "wait" : ""}`}><Icon name={cats.has(c) ? "check" : c} />{kid ? CAT_KID[c] : CAT_NAME[c]}{!cats.has(c) && wait.has(c) && <small>{kid ? "OK待ち" : "承認待ち"}</small>}</span>)}
         </div>
       ) : null}
-      {!ok && !fut && <p className="sub" style={{ margin: "0 0 8px" }}>やることをコンプリートすると花丸がもらえるよ！</p>}
+      {!ok && !fut && <p className="sub" style={{ margin: "0 0 8px" }}>やることをコンプリートすると花丸がもらえるよ！<br />花丸がもらえると、次の日はゲームOKになるよ。</p>}
 
       {CATS.map((c) => (
         <CategoryBlock key={c} date={date} cat={c} tasks={list.filter((t) => t.category === c)} checks={checks}

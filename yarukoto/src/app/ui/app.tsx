@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { lockAction, refreshAction } from "@/app/actions";
+import { refreshAction } from "@/app/actions";
 import { isParentMode, jstToday, type Snapshot } from "@/lib/model";
 import { AppCtx, useApp, type Ctx, type Overlay } from "./ctx";
 import { Hanamaru } from "./hanamaru";
@@ -12,7 +12,6 @@ import { PointsView, RewardEditor } from "./points";
 import { TasksView, TaskEditor } from "./tasks";
 import { ApprovalsView } from "./approvals";
 import { SettingsView } from "./settings";
-import { PinPad } from "./pin";
 
 type View = "cal" | "inbox" | "tasks" | "pts" | "set";
 
@@ -30,7 +29,6 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
 
   const parent = isParentMode(snap.me, now);
   const kid = !parent;
-  const childAccount = snap.me.role === "child";
 
   const toast = useCallback((s: string) => {
     setMsg(s);
@@ -85,7 +83,7 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
 
   const setMonth = useCallback((ym: string) => void act(() => refreshAction(ym)), [act]);
 
-  // 日本時間の0時をまたいだら、今日を切り替える。PIN の切り替えの期限が来たら子どもの画面にもどす
+  // 日本時間の0時をまたいだら、今日を切り替える。
   useEffect(() => {
     if (demo) return;
     const id = window.setInterval(() => {
@@ -128,24 +126,12 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
 
   const ctx: Ctx = { snap, parent, kid, today: snap.me.today, busy, act, setOverlay, setMonth, toast, checkVersion, demo };
 
-  const toKid = () => {
-    setView("cal");
-    void act(() => lockAction(monthRef.current));
-  };
-
   return (
     <AppCtx.Provider value={ctx}>
       <div className="app">
         <header className="top">
           <div className="logo"><img className="logo-st" src="/logo-64.png" alt="" />やることカレンダー</div>
-          {childAccount ? (
-            <div className="mode">
-              <button aria-pressed={kid} onClick={() => parent && toKid()}>子ども</button>
-              <button aria-pressed={parent} onClick={() => kid && setOverlay({ type: "pin" })}>親</button>
-            </div>
-          ) : (
-            <div className="mode"><span className="who">{snap.me.display_name}</span></div>
-          )}
+          <div className="mode"><span className="who">{snap.me.display_name}</span></div>
         </header>
         <main>
           {current === "cal" && <CalendarView onOpenInbox={() => setView("inbox")} />}
@@ -170,7 +156,6 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
         >
           <div className={`panel ${busy ? "busy" : ""}`} role="dialog" aria-modal="true">
             {overlay.type === "day" && <DaySheet date={overlay.date} />}
-            {overlay.type === "pin" && <PinPad onDone={() => { setOverlay(null); setView("cal"); }} />}
             {overlay.type === "cele" && <Celebrate />}
             {overlay.type === "task" && <TaskEditor id={overlay.id} />}
             {overlay.type === "reward" && <RewardEditor id={overlay.id} />}

@@ -25,11 +25,11 @@ export function PointsView() {
             <p className="sub" style={{ margin: 0 }}>{kid ? "今使えるポイント" : "今申請に使えるポイント"}</p>
           </div>
         </div>
-        <p className="sub">
-          {kid
-            ? `チェックすると「申請中」。おうちの人がOKするとポイントになるよ。${p.pending ? `今申請中 ${p.pending}pt。` : ""}${p.reserved ? `交換の申請中 ${p.reserved}pt。` : ""}`
-            : `承認済み ${p.earned}pt − 交換済み ${p.spent}pt = 確定 ${p.balance}pt。${p.reserved ? `交換申請中 ${p.reserved}pt を除いて、使えるのは ${p.available}pt。` : ""}${p.pending ? `ほかに承認待ち ${p.pending}pt。` : ""}`}
-        </p>
+        {!kid && (
+          <p className="sub">
+            {`承認済み ${p.earned}pt − 交換済み ${p.spent}pt = 確定 ${p.balance}pt。${p.reserved ? `交換申請中 ${p.reserved}pt を除いて、使えるのは ${p.available}pt。` : ""}${p.pending ? `ほかに承認待ち ${p.pending}pt。` : ""}`}
+          </p>
+        )}
       </section>
 
       {parent && requests.length > 0 && (

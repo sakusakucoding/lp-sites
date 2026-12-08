@@ -228,6 +228,40 @@ select t_assert((select count(*) from ykc_daily_comments) = 0, 'よその家族�
 select t_assert((select count(*) from ykc_members) = 1, 'よその家族のメンバーは見えない');
 reset role;
 
+-- 通知（Web Push）: 親のアカウントだけ登録でき、合言葉がないと宛先は読めない
+insert into ykc_private.push_config values (1, encode(extensions.digest('s3cret', 'sha256'), 'hex'));
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert(t_fails($q$ select ykc_push_subscribe('https://push.example/kid', 'k', 'a') $q$), '娘さんは通知を登録できない');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_push_subscribe('https://push.example/papa', 'k', 'a');
+select ykc_push_subscribe('https://push.example/papa', 'k2', 'a2');
+select t_assert(t_fails($q$ select ykc_push_subscribe('http://push.example/x', 'k', 'a') $q$), 'https 以外は登録できない');
+select t_assert(t_fails($q$ select * from ykc_push_subs $q$), '端末の一覧は直接読めない');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select ykc_push_subscribe('https://push.example/other', 'k', 'a');
+reset role;
+select t_assert((select count(*) from ykc_push_subs) = 2, '同じ端末は1件にまとまる');
+select t_assert((select p256dh from ykc_push_subs where endpoint = 'https://push.example/papa') = 'k2', '登録し直すと鍵が新しくなる');
+-- 承認待ちを1件つくる
+insert into ykc_redemptions (family_id, reward_name, cost, requested_by)
+  values (:'fam', 'テスト', 10, '00000000-0000-0000-0000-00000000000c');
+set role anon;
+select t_assert(t_fails($q$ select ykc_push_digest('wrong') $q$), '合言葉がちがうと読めない');
+select t_assert(t_fails($q$ select ykc_push_digest(null) $q$), '合言葉なしでは読めない');
+select t_assert(jsonb_array_length(ykc_push_digest('s3cret')) = 1, '承認待ちのある家族の親だけに送る');
+select t_assert((ykc_push_digest('s3cret') -> 0 ->> 'endpoint') = 'https://push.example/papa', '宛先は親の端末');
+select t_assert((ykc_push_digest('s3cret') -> 0 ->> 'requests')::int >= 1, '交換の申請を数える');
+select t_assert(t_fails($q$ select ykc_push_drop('wrong', 'https://push.example/papa') $q$), '合言葉がちがうと消せない');
+select ykc_push_drop('s3cret', 'https://push.example/other');
+reset role;
+select t_assert(not exists (select 1 from ykc_push_subs where endpoint = 'https://push.example/other'), '届かない端末は消せる');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_push_unsubscribe('https://push.example/papa');
+reset role;
+select t_assert(not exists (select 1 from ykc_push_subs), '自分の端末の通知はやめられる');
+
 -- anon は何もできない
 set role anon;
 select t_assert(t_fails($q$ select * from ykc_tasks $q$) or (select count(*) from ykc_tasks) = 0, 'anon は読めない');
