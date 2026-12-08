@@ -28,7 +28,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" />
       </head>
-      <body>{children}</body>
+      <body>
+        {/* ホーム画面から開いたときだけ、最初にロゴ（アイコン＋YARUKOTO）を少し見せる */}
+        <div className="splash" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-full.webp" alt="" width={618} height={607} />
+        </div>
+        {children}
+      </body>
     </html>
   );
 }

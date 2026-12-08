@@ -166,3 +166,11 @@ fieldset{border:0;padding:0;margin:12px 0}legend{font-weight:700;padding:0;margi
 .busy{opacity:.7;pointer-events:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .demo-bar{margin:0;padding:6px 12px;text-align:center;font-size:12px;font-weight:900;background:var(--sun);color:var(--dark)}
+
+/* ホーム画面から開いたときのロゴ画面（ブラウザでは出さない） */
+.splash{display:none}
+@media (display-mode: standalone){
+  .splash{display:grid;place-items:center;position:fixed;inset:0;z-index:999;background:#fff3c4;pointer-events:none;animation:splash-out .45s ease 1s forwards}
+  .splash img{width:min(58vw,260px);height:auto}
+}
+@keyframes splash-out{to{opacity:0;visibility:hidden}}
