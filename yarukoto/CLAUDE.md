@@ -2,7 +2,7 @@
 
 - 返答・コメント・コミットメッセージは日本語。最初に README.md を読む。
 - Next.js 16。書く前に `node_modules/next/dist/docs/` の該当ガイドを読む（AGENTS.md）。
-- Supabase は bva-dashboard（`katpxtxaptdqufdltisj`）を **Amufurea などと共用**。
+- Supabase は「kanko」（`gmiwgvjyfberzxugolce`）を **lp-sites の他のサイトと共用**。
   - このアプリのテーブル・関数は必ず `ykc_` で始める。権限判定の関数は `ykc_private` スキーマ。ほかのテーブルは触らない。
   - Site URL・メール文面・SMTP など Auth の共通設定は変えない。
   - スキーマ変更は `supabase/migrations/` にファイルを足し、`npm run test:db` を通してから適用する。

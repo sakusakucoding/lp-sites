@@ -1,5 +1,5 @@
 -- 娘のやることカレンダー（ykc_）初期スキーマ
--- bva-dashboard / Amufurea と同じ Supabase プロジェクトに同居するので、名前はすべて ykc_ で始める。
+-- lp-sites の他サイトと同じ Supabase「kanko」に同居するので、名前はすべて ykc_ で始める。
 -- auth.users はほかのアプリと共有しているので、トリガーなどは付けない。
 --
 -- 方針

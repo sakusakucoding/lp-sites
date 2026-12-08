@@ -5,8 +5,7 @@
 
 - Next.js 16（App Router）＋ Supabase ＋ Vercel。スマホの「ホーム画面に追加」で使う Web アプリ
 - Vercel では lp-sites の他のサイトと同じく、プロジェクトを分けて **Root Directory = `yarukoto`** にする
-- Supabase は **bva-dashboard プロジェクト（`katpxtxaptdqufdltisj`）を共用**。テーブル・関数はすべて `ykc_` 始まり
-  （lp-sites の他のサイトが使う Supabase「kanko」とは別）
+- Supabase は lp-sites の他のサイトと同じ **「kanko」プロジェクト（`gmiwgvjyfberzxugolce`）を共用**。テーブル・関数はすべて `ykc_` 始まり
 
 ## 指示書との対応
 
@@ -31,15 +30,15 @@
 
 ## 使い始めるまで
 
-1. **DB**：`supabase/migrations/` を bva-dashboard プロジェクトに適用する（`ykc_` のテーブルを足すだけで、既存のものには触らない）
+1. **DB**：`supabase/migrations/` を kanko プロジェクトに適用する（2026-12-08 適用済み）（`ykc_` のテーブルを足すだけで、既存のものには触らない）
 2. **家族を作る**（SQL エディタで1回だけ）：
    ```sql
    select ykc_private.create_family('さくま家', '親のメールアドレス', 'おとうさん');
    ```
    初期のやること10件と交換メニュー4件も一緒に入る
 3. **Vercel**：lp-sites から新しいプロジェクトを作り、Root Directory を `yarukoto` にする。環境変数
-   `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`（bva-dashboard の公開用キー）を入れる
-4. **Supabase Auth の Redirect URLs** に `https://<このサイト>/auth/callback` を足す（Site URL やメール文面は bva-dashboard と共用なので変えない）
+   `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`（kanko の公開用キー）を入れる
+4. **Supabase Auth の Redirect URLs** に `https://<このサイト>/auth/callback` を足す（Site URL やメール文面は kanko を使う他のサイトと共用なので変えない）
 5. 親がメールでログイン →「せってい」で PIN を決め、もう1人の親と娘さんのアドレスを家族に足す
 6. 娘さんのスマホでログイン（メールを親が受けるなら、届いたコードを娘さんのスマホに入れる）→ ホーム画面に追加
 
