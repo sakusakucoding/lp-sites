@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // スマホの「ホーム画面に追加」で、アプリのように開けるようにする
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "やることカレンダー",
-    short_name: "やること",
+    name: "YARUKOTO",
+    short_name: "YARUKOTO",
     start_url: "/",
     display: "standalone",
     background_color: "#fff3c4",

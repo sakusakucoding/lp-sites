@@ -3,11 +3,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://yarukoto-alpha.vercel.app"),
-  openGraph: { title: "やることカレンダー", description: "むすめのやることカレンダー", siteName: "やることカレンダー", type: "website", locale: "ja_JP" },
-  title: { default: "やることカレンダー", template: "%s | やることカレンダー" },
+  openGraph: { title: "YARUKOTO", description: "むすめのやることカレンダー", siteName: "YARUKOTO", type: "website", locale: "ja_JP" },
+  title: { default: "YARUKOTO", template: "%s | YARUKOTO" },
   description: "むすめのやることカレンダー",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "やること", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "YARUKOTO", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
