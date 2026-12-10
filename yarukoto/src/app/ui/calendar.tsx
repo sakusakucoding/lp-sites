@@ -1,6 +1,6 @@
 "use client";
 
-import { addMonths, achieved, appliedCategories, CATS, CAT_KID, CAT_NAME, daysInMonth, doneCategories, gameOK, weekday, addDays, type Snapshot } from "@/lib/model";
+import { addMonths, achieved, bonusDate, jstToday, appliedCategories, CATS, CAT_KID, CAT_NAME, daysInMonth, doneCategories, gameOK, weekday, addDays, type Snapshot } from "@/lib/model";
 import { approveAllAction } from "@/app/actions";
 import { useApp } from "./ctx";
 import { Hanamaru } from "./hanamaru";
@@ -37,7 +37,9 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
 
   // その日だけの獲得ポイント（承認済み）と、承認待ちの分
   const sum = (st: string) => snap.checks.filter((c) => c.date === today && c.status === st).reduce((n, c) => n + c.points, 0);
-  const earned = sum("approved");
+  const bonusToday = snap.bonus.filter((b) => b.finished_at && jstToday(new Date(b.finished_at)) === today).reduce((n, b) => n + b.points, 0);
+  const earned = sum("approved") + bonusToday;
+  const bonus = kid ? bonusDate(snap.results, snap.bonus, today) : null;
   const waiting = sum("applied");
 
   const big = ok
@@ -57,6 +59,7 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
         {waiting > 0 && <span className="pass off">{kid ? "申請中" : "承認待ち"} {waiting}pt</span>}
       </div>
       <div className="row">
+        {bonus && <button className="btn sm bonus-btn" onClick={() => setOverlay({ type: "bonus", date: bonus })}><Icon name="game" />ボーナスゲーム</button>}
         <button className="btn ghost sm" onClick={() => setOverlay({ type: "day", date: today })}>今日を開く</button>
         {!kid && pending.length > 0 && (
           <>

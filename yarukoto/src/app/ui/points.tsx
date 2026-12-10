@@ -27,7 +27,7 @@ export function PointsView() {
         </div>
         {!kid && (
           <p className="sub">
-            {`承認済み ${p.earned}pt − 交換済み ${p.spent}pt = 確定 ${p.balance}pt。${p.reserved ? `交換申請中 ${p.reserved}pt を除いて、使えるのは ${p.available}pt。` : ""}${p.pending ? `ほかに承認待ち ${p.pending}pt。` : ""}`}
+            {`承認済み ${p.earned}pt${p.bonus ? `（ボーナスゲーム ${p.bonus}pt をふくむ）` : ""} − 交換済み ${p.spent}pt = 確定 ${p.balance}pt。${p.reserved ? `交換申請中 ${p.reserved}pt を除いて、使えるのは ${p.available}pt。` : ""}${p.pending ? `ほかに承認待ち ${p.pending}pt。` : ""}`}
           </p>
         )}
       </section>

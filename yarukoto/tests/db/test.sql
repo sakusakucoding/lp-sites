@@ -262,6 +262,36 @@ select ykc_push_unsubscribe('https://push.example/papa');
 reset role;
 select t_assert(not exists (select 1 from ykc_push_subs), '自分の端末の通知はやめられる');
 
+-- 花丸ボーナスゲーム: 花丸の日に1回だけ。子どものアカウントだけ。ポイントは経過時間で頭打ち
+select (ykc_points() ->> 'earned')::int as earned0 \gset
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select t_assert(t_fails($q$ select ykc_bonus_start(ykc_private.today()) $q$), '親はボーナスゲームを始められない');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert(t_fails($q$ select ykc_bonus_start(ykc_private.today() - 3) $q$), '花丸のない日はボーナスがない');
+select ykc_bonus_start(ykc_private.today());
+select t_assert(t_fails($q$ select ykc_bonus_start(ykc_private.today()) $q$), '同じ日は2回遊べない');
+select t_assert(ykc_bonus_finish(ykc_private.today(), 10) = 1, '始めてすぐ送った10ptは1ptまで');
+select t_assert(t_fails($q$ select ykc_bonus_finish(ykc_private.today(), 10) $q$), '結果は1回しか送れない');
+reset role;
+select t_assert((ykc_private.points(:'fam') ->> 'earned')::int = :earned0 + 1, 'ボーナスは確定ポイントに入る');
+select t_assert((ykc_private.points(:'fam') ->> 'bonus')::int = 1, 'ボーナスの合計も見える');
+-- 昨日の花丸ぶん：30秒たったことにして10pt
+insert into ykc_day_results (family_id, date) values (:'fam', ykc_private.today() - 1) on conflict do nothing;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select ykc_bonus_start(ykc_private.today() - 1);
+reset role;
+update ykc_bonus_plays set started_at = now() - interval '31 seconds' where date = ykc_private.today() - 1;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert(ykc_bonus_finish(ykc_private.today() - 1, 99) = 10, '30秒たてば最大の10ptまで');
+select t_assert((select count(*) from ykc_bonus_plays) = 2, '自分の家族のボーナスは読める');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select t_assert((select count(*) from ykc_bonus_plays) = 0, 'よその家族のボーナスは見えない');
+select t_assert(t_fails($q$ insert into ykc_bonus_plays(family_id, date, points) values (gen_random_uuid(), ykc_private.today(), 10) $q$), '直接は書き込めない');
+reset role;
+
 -- anon は何もできない
 set role anon;
 select t_assert(t_fails($q$ select * from ykc_tasks $q$) or (select count(*) from ykc_tasks) = 0, 'anon は読めない');

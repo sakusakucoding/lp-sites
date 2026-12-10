@@ -26,7 +26,7 @@ export async function loadSnapshot(supabase: SupabaseClient, month: string): Pro
   const lo = me.today < from ? addDays(me.today, -1) : from;
   const hi = me.today > last ? me.today : last;
 
-  const [tasks, checks, pending, results, comments, rewards, redemptions, points, members] = await Promise.all([
+  const [tasks, checks, pending, results, comments, rewards, redemptions, points, members, bonus] = await Promise.all([
     supabase.from("ykc_tasks").select("id,name,category,points,weekdays,only_date,added_role,archived,sort").order("sort"),
     supabase.from("ykc_checks").select("task_id,date,category,points,status,checked_at").gte("date", lo).lte("date", hi),
     supabase.from("ykc_checks").select("task_id,date,category,points,status,checked_at").eq("status", "applied").or(`date.lt.${lo},date.gt.${hi}`),
@@ -37,8 +37,9 @@ export async function loadSnapshot(supabase: SupabaseClient, month: string): Pro
     supabase.from("ykc_redemptions").select("id,reward_id,reward_name,cost,status,requested_by,requested_at,decided_at").order("requested_at", { ascending: false }).limit(60),
     supabase.rpc("ykc_points"),
     supabase.from("ykc_members").select("email,role,display_name").order("role").order("display_name"),
+    supabase.from("ykc_bonus_plays").select("date,points,finished_at").gte("date", addDays(me.today, -7)),
   ]);
-  for (const r of [tasks, checks, pending, results, comments, rewards, redemptions, points, members]) {
+  for (const r of [tasks, checks, pending, results, comments, rewards, redemptions, points, members, bonus]) {
     if (r.error) throw r.error;
   }
   return {
@@ -47,6 +48,7 @@ export async function loadSnapshot(supabase: SupabaseClient, month: string): Pro
     tasks: tasks.data ?? [],
     checks: [...(checks.data ?? []), ...(pending.data ?? [])],
     results: results.data ?? [],
+    bonus: bonus.data ?? [],
     commentDays: [...new Set((comments.data ?? []).map((c) => c.date as string))],
     rewards: rewards.data ?? [],
     redemptions: redemptions.data ?? [],

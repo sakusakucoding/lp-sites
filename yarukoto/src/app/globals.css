@@ -174,3 +174,13 @@ fieldset{border:0;padding:0;margin:12px 0}legend{font-weight:700;padding:0;margi
   .splash img{width:min(58vw,260px);height:auto}
 }
 @keyframes splash-out{to{opacity:0;visibility:hidden}}
+
+/* 花丸ボーナスゲーム */
+.bonus-full{position:fixed;inset:0;z-index:40;background:#090d16;padding-top:env(safe-area-inset-top)}
+.bonus-host{position:absolute;inset:0;padding-top:env(safe-area-inset-top)}
+.bonus-close{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));translate:-50% 0;z-index:60}
+.bonus-prompt{text-align:center}.bonus-prompt h2{margin:6px 0}.bonus-prompt p{margin:6px 0}
+.bonus-ico{width:46px;height:46px;animation:wob .9s ease-in-out infinite alternate}
+.bonus-btn{animation:wob .9s ease-in-out infinite alternate}
+@keyframes wob{from{transform:scale(1) rotate(-3deg)}to{transform:scale(1.07) rotate(3deg)}}
+@media (prefers-reduced-motion:reduce){.bonus-ico,.bonus-btn{animation:none}}

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  addDays, addMonths, daysInMonth, isDate, jstToday, weekday, scheduled, dayTasks, meetsCondition, achieved, gameOK,
+  addDays, addMonths, daysInMonth, isDate, jstToday, weekday, scheduled, dayTasks, meetsCondition, achieved, gameOK, bonusDate,
   isParentMode, type Task, type Check, type Me,
 } from "../src/lib/model.ts";
 
@@ -67,4 +67,14 @@ test("親モード：親のアカウントか、PIN の切り替えが期限内"
   const now = Date.parse("2026-12-08T00:00:00Z");
   assert.ok(isParentMode({ ...base, parent_unlocked_until: "2026-12-08T00:10:00Z" }, now));
   assert.ok(!isParentMode({ ...base, parent_unlocked_until: "2026-12-07T23:59:00Z" }, now));
+});
+
+test("花丸ボーナス：いちばん新しい遊べる日を返す。遊んだ日・3日より前は出ない", () => {
+  const r = (date: string) => ({ date, manual: false, achieved_at: "" });
+  const results = [r("2026-12-05"), r("2026-12-07"), r("2026-12-08")];
+  assert.equal(bonusDate(results, [], "2026-12-08"), "2026-12-08");
+  assert.equal(bonusDate(results, [{ date: "2026-12-08", points: 3, finished_at: "x" }], "2026-12-08"), "2026-12-07");
+  assert.equal(bonusDate([r("2026-12-04")], [], "2026-12-08"), null); // 4日前は遊べない
+  assert.equal(bonusDate([r("2026-12-05")], [], "2026-12-08"), "2026-12-05"); // 3日前までOK
+  assert.equal(bonusDate([], [], "2026-12-08"), null);
 });

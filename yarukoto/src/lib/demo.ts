@@ -31,6 +31,7 @@ export function demoSnapshot(role: Role): Snapshot {
     tasks,
     checks,
     results,
+    bonus: [],
     commentDays: [today, addDays(today, -2)],
     rewards: [
       { id: "r2", name: "有給申請権", cost: 50, note: "お手伝い1回免除", sort: 1 },

@@ -68,7 +68,9 @@ export type Redemption = {
   decided_at: string | null;
 };
 
-export type Points = { earned: number; pending: number; spent: number; reserved: number; balance: number; available: number };
+export type BonusPlay = { date: string; points: number; finished_at: string | null };
+
+export type Points = { earned: number; bonus?: number; pending: number; spent: number; reserved: number; balance: number; available: number };
 
 export type Member = { email: string; role: Role; display_name: string };
 
@@ -78,6 +80,7 @@ export type Snapshot = {
   tasks: Task[];
   checks: Check[]; // 表示中の月（＋前月末日）のチェック と、日付を問わず申請中のもの
   results: DayResult[];
+  bonus: BonusPlay[]; // 花丸ボーナスゲームを遊んだ日（直近だけ）
   commentDays: string[]; // 表示中の月でチャットに書き込みがある日
   rewards: Reward[];
   redemptions: Redemption[];
@@ -190,4 +193,16 @@ export function achieved(results: DayResult[], date: string) {
 /** その日はゲームOKか：前の日に花丸が確定している */
 export function gameOK(results: DayResult[], date: string) {
   return achieved(results, addDays(date, -1));
+}
+
+/** 花丸ボーナスゲームの遊べる日の幅（今日をふくめて、さかのぼる日数） */
+export const BONUS_DAYS = 3;
+
+/** いま遊べる花丸ボーナスの日（いちばん新しいもの）。なければ null */
+export function bonusDate(results: DayResult[], bonus: BonusPlay[], today: string): string | null {
+  for (let k = 0; k <= BONUS_DAYS; k++) {
+    const d = addDays(today, -k);
+    if (achieved(results, d) && !bonus.some((b) => b.date === d)) return d;
+  }
+  return null;
 }

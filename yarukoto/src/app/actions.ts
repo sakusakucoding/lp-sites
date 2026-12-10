@@ -18,6 +18,9 @@ function message(e: unknown): string {
   if (m.includes("another family")) return "そのアドレスはほかの家族で使われています";
   if (m.includes("cannot remove yourself") || m.includes("cannot demote yourself")) return "自分自身は変えられません";
   if (m.includes("pin must be 4 digits")) return "番号は数字4けたです";
+  if (m.includes("bonus already played")) return "このボーナスは もう あそんだよ";
+  if (m.includes("bonus not available")) return "いまは ボーナスが ないよ";
+  if (m.includes("child only")) return "ボーナスゲームは子どものアカウントで あそべるよ";
   if (m.includes("not a family member")) return "家族の一覧に入っていません";
   console.error("ykc action", m);
   return "うまくいきませんでした。もう一度ためしてください";
@@ -140,6 +143,14 @@ export async function saveMemberAction(month: string, email: string, role: strin
 }
 export async function removeMemberAction(month: string, email: string) {
   return run(month, "ykc_remove_member", { p_email: email });
+}
+
+// ---- 花丸ボーナスゲーム（子どものアカウントだけ。1日1回）
+export async function bonusStartAction(month: string, d: string) {
+  return run(month, "ykc_bonus_start", { p_date: date(d) });
+}
+export async function bonusFinishAction(month: string, d: string, points: number) {
+  return run(month, "ykc_bonus_finish", { p_date: date(d), p_points: int(points, 0, 10) });
 }
 
 // ---- 通知（親のアカウントの端末だけ）

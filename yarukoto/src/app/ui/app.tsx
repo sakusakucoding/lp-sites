@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { refreshAction } from "@/app/actions";
-import { isParentMode, jstToday, type Snapshot } from "@/lib/model";
+import { bonusDate, isParentMode, jstToday, type Snapshot } from "@/lib/model";
 import { AppCtx, useApp, type Ctx, type Overlay } from "./ctx";
 import { Hanamaru } from "./hanamaru";
 import { Icon, type IconName } from "./icons";
@@ -12,6 +12,7 @@ import { PointsView, RewardEditor } from "./points";
 import { TasksView, TaskEditor } from "./tasks";
 import { ApprovalsView } from "./approvals";
 import { SettingsView } from "./settings";
+import { BonusPrompt, BonusScreen } from "./bonus";
 
 type View = "cal" | "inbox" | "tasks" | "pts" | "set";
 
@@ -21,6 +22,7 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [bonusLater, setBonusLater] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const monthRef = useRef(snap.month);
   useEffect(() => {
@@ -110,12 +112,13 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
     document.body.classList.toggle("lock", overlay != null);
     if (!overlay) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOverlay(null);
+      if (e.key === "Escape" && overlay.type !== "bonus") setOverlay(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [overlay]);
 
+  const bonus = bonusDate(snap.results, snap.bonus, snap.me.today);
   const pendingChecks = snap.checks.filter((c) => c.status === "applied").length;
   const pendingRequests = snap.redemptions.filter((r) => r.status === "requested").length;
 
@@ -149,7 +152,8 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
           </button>
         ))}
       </nav>
-      {overlay && (
+      {overlay?.type === "bonus" && <BonusScreen date={overlay.date} />}
+      {overlay && overlay.type !== "bonus" && (
         <div
           className={`ov ${overlay.type === "day" ? "sheet" : "modal"}`}
           onClick={(e) => { if (e.target === e.currentTarget && overlay.type !== "cele") setOverlay(null); }}
@@ -162,6 +166,7 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
           </div>
         </div>
       )}
+      {kid && !overlay && !bonusLater && current === "cal" && bonus && <BonusPrompt date={bonus} onLater={() => setBonusLater(true)} />}
       {msg && <div className="toast" role="status">{msg}</div>}
     </AppCtx.Provider>
   );
