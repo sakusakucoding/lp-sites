@@ -35,6 +35,11 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
   const kidAdded = new Set(snap.tasks.filter((t) => t.added_role === "child").map((t) => t.id));
   const bulk = pending.filter((c) => !kidAdded.has(c.task_id));
 
+  // その日だけの獲得ポイント（承認済み）と、承認待ちの分
+  const sum = (st: string) => snap.checks.filter((c) => c.date === today && c.status === st).reduce((n, c) => n + c.points, 0);
+  const earned = sum("approved");
+  const waiting = sum("applied");
+
   const big = ok
     ? "今日は花丸！よくがんばったね"
     : todo.length === 3
@@ -48,6 +53,8 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
       <p className="big">{big}</p>
       <div className="row" style={{ marginTop: 6 }}>
         <span className={`pass ${game ? "" : "off"}`}><Icon name="game" />{game ? "今日はゲームOK" : "今日はゲームはお休みだよ"}</span>
+        <span className={`pass ${earned ? "" : "off"}`}><Icon name="coin" />今日の獲得 {earned}pt</span>
+        {waiting > 0 && <span className="pass off">{kid ? "申請中" : "承認待ち"} {waiting}pt</span>}
       </div>
       <div className="row">
         <button className="btn ghost sm" onClick={() => setOverlay({ type: "day", date: today })}>今日を開く</button>
