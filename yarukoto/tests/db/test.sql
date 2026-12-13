@@ -228,11 +228,11 @@ select t_assert((select count(*) from ykc_daily_comments) = 0, 'よその家族�
 select t_assert((select count(*) from ykc_members) = 1, 'よその家族のメンバーは見えない');
 reset role;
 
--- 通知（Web Push）: 親のアカウントだけ登録でき、合言葉がないと宛先は読めない
+-- 通知（Web Push）: 家族のメンバーが登録でき、合言葉がないと宛先は読めない
 insert into ykc_private.push_config values (1, encode(extensions.digest('s3cret', 'sha256'), 'hex'));
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
-select t_assert(t_fails($q$ select ykc_push_subscribe('https://push.example/kid', 'k', 'a') $q$), '娘さんは通知を登録できない');
+select t_assert(t_fails($q$ select ykc_push_subscribe('http://push.example/kid', 'k', 'a') $q$), 'https 以外は登録できない（娘さんも）');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
 select ykc_push_subscribe('https://push.example/papa', 'k', 'a');
 select ykc_push_subscribe('https://push.example/papa', 'k2', 'a2');
@@ -261,6 +261,27 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a
 select ykc_push_unsubscribe('https://push.example/papa');
 reset role;
 select t_assert(not exists (select 1 from ykc_push_subs), '自分の端末の通知はやめられる');
+
+-- チャットの新着通知: 書いた人以外の家族の端末だけ。ほかの家族には届かない
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select ykc_push_subscribe('https://push.example/kid', 'k', 'a');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_push_subscribe('https://push.example/papa', 'k', 'a');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select ykc_push_subscribe('https://push.example/other', 'k', 'a');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_post_comment(:'today', 'ただいま') as c_papa \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select ykc_post_comment(:'today', 'おかえり') as c_kid2 \gset
+reset role;
+select t_assert(t_fails(format($q$ select ykc_push_comment('wrong', %L) $q$, :'c_kid2')), '合言葉がちがうとチャットの宛先は読めない');
+select t_assert(jsonb_array_length(ykc_push_comment('s3cret', :'c_kid2') -> 'targets') = 1, '宛先は書いた人以外の家族の端末だけ');
+select t_assert((ykc_push_comment('s3cret', :'c_kid2') -> 'targets' -> 0 ->> 'endpoint') = 'https://push.example/papa', '娘さんの書き込みは親へ');
+select t_assert((ykc_push_comment('s3cret', :'c_papa') -> 'targets' -> 0 ->> 'endpoint') = 'https://push.example/kid', '親の書き込みは娘さんへ');
+select t_assert(jsonb_array_length(ykc_push_comment('s3cret', :'c_papa') -> 'targets') = 1, '親の書き込みは自分の端末へは送らない');
+select t_assert((ykc_push_comment('s3cret', gen_random_uuid())) is null, '存在しない書き込みは宛先なし');
+delete from ykc_push_subs;
 
 -- 花丸ボーナスゲーム: 花丸の日に1回だけ。子どものアカウントだけ。ポイントは経過時間で頭打ち
 select (ykc_points() ->> 'earned')::int as earned0 \gset
