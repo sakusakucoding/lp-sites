@@ -208,10 +208,7 @@
                 <button id="btn-toggle-hint" class="bg-amber-300 hover:bg-amber-400 text-amber-900 font-bold text-xs px-2 py-1 rounded-full border border-amber-500 shadow active:scale-95 transition-transform" title="ヒントをひらく・隠す">
                     💡 ヒント: OFF
                 </button>
-                <button id="btn-speaker" class="bg-amber-400 hover:bg-amber-500 text-white rounded-full p-1.5 shadow active:scale-95 transition-transform" title="こえをきく">
-                    🔊
-                </button>
-            </div>
+                </div>
 
             <!-- カウントダウンタイマー & ゲージ -->
             <div class="absolute top-4 right-4 flex items-center space-x-2 z-20 max-w-[180px] sm:max-w-xs w-full justify-end">
@@ -438,6 +435,7 @@
         let currentAnimal = null;
         let score = 0;
         let currentQuestionNum = 0;
+        let questionDeck = []; // 今回の10問に使う動物（重複なし）
         const TOTAL_QUESTIONS = 10; // 総問題数
         let walkDuration = 10000; // ミリ秒 (デフォルト10秒)
         let startTime = null;
@@ -476,7 +474,6 @@
         const elBtnStart = document.getElementById('btn-start');
         const elBtnStartRanking = document.getElementById('btn-start-ranking');
         const elBtnStartZukan = document.getElementById('btn-start-zukan');
-        const elBtnSpeaker = document.getElementById('btn-speaker');
         const elSpeechBubble = document.getElementById('speech-bubble');
         const elSpeechText = document.getElementById('speech-text');
         const elTearContainer = document.getElementById('tear-container');
@@ -550,7 +547,9 @@
         // --------------------------------------------------
         // 音声合成 (Web Speech API)
         // --------------------------------------------------
+        // 読み上げは行わない（呼び出し側はそのまま残してある）
         function speakText(text, rate = 0.9) {
+            return;
             if (!('speechSynthesis' in window)) return;
             try {
                 window.speechSynthesis.cancel();
@@ -603,18 +602,12 @@
             walkDuration = parseInt(e.target.value, 10);
         });
 
-        elBtnSpeaker.addEventListener('click', () => {
-            initAudio();
-            if (currentAnimal) {
-                speakText(currentAnimal.name);
-            }
-        });
-
         // スタートボタン
         elBtnStart.addEventListener('click', () => {
             initAudio();
             score = 0;
             currentQuestionNum = 0;
+            questionDeck = [...ANIMAL_DATA].sort(() => 0.5 - Math.random()).slice(0, TOTAL_QUESTIONS);
             gameTimeRecords = []; // 回答所要時間の配列リセット
             elScore.textContent = score;
             elTotalQuestions.textContent = TOTAL_QUESTIONS;
@@ -640,8 +633,7 @@
             hideSpeechBubble();
 
             // ランダムに動物を選択
-            const randomIndex = Math.floor(Math.random() * ANIMAL_DATA.length);
-            currentAnimal = ANIMAL_DATA[randomIndex];
+            currentAnimal = questionDeck[currentQuestionNum - 1];
 
             // UIの初期設定 (全身SVGの挿入)
             elAnimalAvatar.innerHTML = ANIMAL_SVG_BUILDER[currentAnimal.name] || ANIMAL_SVG_BUILDER['イヌ'];
@@ -895,12 +887,9 @@
                         <p class="font-black text-xs sm:text-sm text-gray-800 truncate mt-0.5">${item.name}</p>
                     </div>
 
-                    <!-- せいかい回数＆発音ボタン -->
+                    <!-- せいかい回数 -->
                     <div class="mt-1 flex items-center justify-between w-full pt-1 border-t border-gray-200/60">
                         <span class="text-[10px] font-bold text-sky-700">せいかい: <strong class="text-xs text-orange-500 font-black">${stats.correctCount}</strong>かい</span>
-                        <button class="btn-zukan-speak bg-amber-400 hover:bg-amber-500 text-white rounded-full p-1 text-xs shadow active:scale-95" title="なまえをきく">
-                            🔊
-                        </button>
                     </div>
                 `;
 
@@ -910,14 +899,6 @@
                     e.stopPropagation();
                     stats.manualMaster = !stats.manualMaster;
                     renderZukan();
-                });
-
-                // 音声読み上げボタン
-                const btnSpeak = card.querySelector('.btn-zukan-speak');
-                btnSpeak.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    initAudio();
-                    speakText(item.name);
                 });
 
                 elZukanGrid.appendChild(card);
