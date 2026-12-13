@@ -124,7 +124,7 @@ export function App({ initial, demo = false }: { initial: Snapshot; demo?: boole
 
   const tabs: [View, string, IconName, number?][] = parent
     ? [["cal", "カレンダー", "cal"], ["inbox", "承認", "inbox", pendingChecks + pendingRequests], ["tasks", "やること", "list"], ["pts", "ポイント", "coin"], ["set", "せってい", "gear"]]
-    : [["cal", "カレンダー", "cal"], ["pts", "ポイント", "gift"]];
+    : [["cal", "カレンダー", "cal"], ["pts", "ポイント", "gift"], ["set", "せってい", "gear"]];
   const current = tabs.some((t) => t[0] === view) ? view : "cal";
 
   const ctx: Ctx = { snap, parent, kid, today: snap.me.today, busy, act, setOverlay, setMonth, toast, checkVersion, demo };

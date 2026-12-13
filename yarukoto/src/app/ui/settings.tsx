@@ -9,7 +9,7 @@ export function SettingsView() {
   const account = snap.me.role === "parent"; // 親のアカウント（メールログイン）
   return (
     <>
-      {account && <NotifyCard />}
+      <NotifyCard parent={account} />
       <section className="card">
         <h2>家族</h2>
         <p className="sub">{snap.me.family_name}。ここにあるアドレスだけがログインできます。娘さんのアカウントも、ここに入れたアドレスでログインします。</p>
@@ -43,8 +43,8 @@ function b64url(s: string) {
 
 type NotifyState = "loading" | "unsupported" | "ios-home" | "denied" | "off" | "on";
 
-/** 毎日20時の「承認待ち」通知を、このスマホで受け取るか */
-function NotifyCard() {
+/** 通知（チャットの新着、親は毎日20時の承認待ち）を、このスマホで受け取るか */
+function NotifyCard({ parent }: { parent: boolean }) {
   const { demo, toast } = useApp();
   const [state, setState] = useState<NotifyState>("loading");
   const [busy, setBusy] = useState(false);
@@ -114,7 +114,7 @@ function NotifyCard() {
   return (
     <section className="card">
       <h2>通知</h2>
-      <p className="sub">承認待ち（やることの申請・交換の申請）があるとき、毎日20時ごろにこのスマホへお知らせします。</p>
+      <p className="sub">チャットに新しい書き込みがあると、このスマホへお知らせします。{parent && "承認待ち（やることの申請・交換の申請）があるときは、毎日20時ごろにもお知らせします。"}</p>
       {state === "on" && <button className="btn sm ghost" disabled={busy} onClick={turnOff}>このスマホの通知をオフにする</button>}
       {state === "off" && <button className="btn sm" disabled={busy} onClick={turnOn}>このスマホで通知を受け取る</button>}
       {state === "ios-home" && <p className="sub">iPhone では、ホーム画面に追加したアプリから開くと通知をオンにできます（Safari の共有ボタン →「ホーム画面に追加」）。</p>}

@@ -1,6 +1,10 @@
 "use server";
 
+import { after } from "next/server";
 import { redirect } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
+import { supabaseEnv } from "@/lib/supabase/env";
+import { pushReady, sendPush, type PushTarget } from "@/lib/push";
 import { db, loadComments, loadSnapshot } from "@/lib/data";
 import { CATS, isDate, isMonth, jstToday, type Category, type Comment, type Snapshot } from "@/lib/model";
 
@@ -104,9 +108,29 @@ export async function postCommentAction(d: string, body: string): Promise<{ ok: 
   if (b) {
     const r = await supabase.rpc("ykc_post_comment", { p_date: date(d), p_body: b });
     if (r.error) error = message(r.error);
+    else if (typeof r.data === "string") after(() => notifyComment(r.data as string));
   }
   return { ok: !error, error, comments: await loadComments(supabase, date(d)) };
 }
+/** 書き込みの新着を、書いた人以外の家族の端末へ通知する（失敗しても書き込みには影響しない） */
+async function notifyComment(id: string) {
+  try {
+    const secret = process.env.CRON_SECRET;
+    const env = supabaseEnv();
+    if (!secret || !env || !pushReady()) return;
+    const supabase = createClient(env.url, env.key, { auth: { persistSession: false } });
+    const { data, error } = await supabase.rpc("ykc_push_comment", { p_secret: secret, p_comment_id: id });
+    if (error || !data) return;
+    const n = data as { title: string; body: string; date: string; targets: PushTarget[] };
+    await Promise.all(n.targets.map(async (t) => {
+      const r = await sendPush(t, { title: n.title, body: n.body, url: "/", tag: `chat-${n.date}` }, 60 * 60 * 24);
+      if (r === "gone") await supabase.rpc("ykc_push_drop", { p_secret: secret, p_endpoint: t.endpoint });
+    }));
+  } catch (e) {
+    console.error("ykc chat push", (e as Error).message);
+  }
+}
+
 export async function deleteCommentAction(d: string, id: string) {
   const supabase = await db();
   const r = await supabase.rpc("ykc_delete_comment", { p_id: id });
@@ -153,7 +177,7 @@ export async function bonusFinishAction(month: string, d: string, points: number
   return run(month, "ykc_bonus_finish", { p_date: date(d), p_points: int(points, 0, 10) });
 }
 
-// ---- 通知（親のアカウントの端末だけ）
+// ---- 通知（家族の端末）
 export async function pushSubscribeAction(sub: { endpoint: string; p256dh: string; auth: string }): Promise<{ ok: boolean; error?: string }> {
   const supabase = await db();
   const { error } = await supabase.rpc("ykc_push_subscribe", { p_endpoint: text(sub.endpoint, 1000), p_p256dh: text(sub.p256dh, 200), p_auth: text(sub.auth, 100) });
