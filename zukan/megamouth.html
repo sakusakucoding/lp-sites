@@ -67,19 +67,32 @@
             <div class="w-48 h-32 my-4 relative flex items-center justify-center">
                 <div class="absolute inset-0 bg-cyan-500/10 rounded-full blur-xl animate-glow"></div>
                 <svg viewBox="0 0 200 120" class="w-full h-full drop-shadow-md" style="transform: scaleX(-1);">
-                    <ellipse cx="110" cy="60" rx="70" ry="35" fill="url(#sharkGrad)"/>
-                    <path d="M 60 45 Q 30 60 60 85 Q 110 90 100 60 Z" fill="#0b172a" stroke="#38bdf8" stroke-width="2"/>
-                    <ellipse cx="60" cy="65" rx="30" ry="12" fill="#e0f2fe" opacity="0.6"/>
-                    <circle cx="95" cy="40" r="4" fill="#0f172a"/>
-                    <circle cx="96" cy="39" r="1" fill="#ffffff"/>
-                    <path d="M 170 60 L 195 40 L 190 60 L 195 80 Z" fill="#1e293b"/>
                     <defs>
-                        <linearGradient id="sharkGrad" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0%" stop-color="#334155"/>
-                            <stop offset="60%" stop-color="#0f172a"/>
-                            <stop offset="100%" stop-color="#020617"/>
+                        <linearGradient id="sharkGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#2f4a6b"/>
+                            <stop offset="45%" stop-color="#4d7094"/>
+                            <stop offset="72%" stop-color="#a9c4da"/>
+                            <stop offset="100%" stop-color="#eaf3fa"/>
                         </linearGradient>
+                        <clipPath id="sharkClip"><path id="sharkBody" d="M 20 62 C 18 14 78 6 130 26 C 170 40 190 56 200 62 C 184 76 152 88 114 98 C 62 112 18 104 20 62 Z"/></clipPath>
                     </defs>
+                    <path d="M 192 58 C 170 52 140 52 150 40 C 160 24 176 14 190 6 C 184 28 178 40 172 54 C 184 66 190 78 184 94 C 160 82 150 70 192 62 Z" fill="#3b5878"/>
+                    <path d="M 120 30 Q 136 2 164 14 Q 148 28 148 42 Z" fill="#3b5878"/>
+                    <path d="M 100 80 Q 90 128 56 118 Q 66 94 106 74 Z" fill="#4d7094"/>
+                    <use href="#sharkBody" fill="url(#sharkGrad)" stroke="#1b2f4b" stroke-opacity=".55" stroke-width="2"/>
+                    <g clip-path="url(#sharkClip)">
+                        <path d="M 16 62 Q 50 56 80 64 Q 86 76 70 78 Q 40 84 16 72 Z" fill="#2a1030"/>
+                        <ellipse cx="50" cy="72" rx="16" ry="4" fill="#f9a8c4"/>
+                        <ellipse cx="52" cy="66" rx="24" ry="7" fill="#bde8ff" opacity=".6"/>
+                    </g>
+                    <path d="M 16 62 Q 50 54 82 63" fill="none" stroke="#e8f6ff" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M 82 66 q 5 -2 3 6" fill="none" stroke="#1b2f4b" stroke-opacity=".6" stroke-width="2"/>
+                    <ellipse cx="58" cy="40" rx="10" ry="10" fill="#fff" stroke="#1b2f4b" stroke-opacity=".7" stroke-width="1.6"/>
+                    <circle cx="57" cy="41" r="6.6" fill="#0b1530"/>
+                    <circle cx="53.4" cy="37.6" r="2.6" fill="#fff"/>
+                    <circle cx="60" cy="44" r="1.3" fill="#fff"/>
+                    <ellipse cx="80" cy="54" rx="8" ry="4.5" fill="#fb7185" opacity=".55"/>
+                    <path d="M 126 50 q 4 14 0 28 M 133 52 q 4 12 0 24 M 140 54 q 4 10 0 20" fill="none" stroke="#19304b" stroke-opacity=".45" stroke-width="2.2"/>
                 </svg>
             </div>
 
@@ -308,130 +321,164 @@
                 ctx.scale(-1, 1); // 右向き（水平反転）
 
                 const tailWiggle = Math.sin(this.bodyPhase * 1.2) * 8;
+                const openAngle = this.mouthOpen * 35;
+                const blink = (Math.sin(this.bodyPhase * 0.37) > 0.985) ? 0.15 : 1;
 
                 // --- 1. 発光エフェクト ---
                 if (feverModeTimer > 0) {
                     ctx.shadowColor = '#e0e7ff';
                     ctx.shadowBlur = 35;
                 } else {
-                    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+                    ctx.shadowBlur = 14;
                 }
 
-                // --- 2. 尾鰭 ---
-                ctx.fillStyle = '#0f172a';
+                // --- 2. 尾鰭（メガマウスらしく上の葉が長い非対称） ---
+                ctx.fillStyle = '#3b5878';
                 ctx.beginPath();
-                ctx.moveTo(80, 0);
-                ctx.quadraticCurveTo(130, tailWiggle * 0.5, 150 + tailWiggle, -45 + tailWiggle);
-                ctx.quadraticCurveTo(135, tailWiggle, 110, 0);
-                ctx.quadraticCurveTo(135, tailWiggle, 150 + tailWiggle, 45 + tailWiggle);
-                ctx.quadraticCurveTo(130, tailWiggle * 0.5, 80, 0);
+                ctx.moveTo(78, -4);
+                ctx.quadraticCurveTo(120, -10 + tailWiggle * 0.4, 150 + tailWiggle, -58 + tailWiggle);
+                ctx.quadraticCurveTo(140, -22 + tailWiggle * 0.6, 126, -2);
+                ctx.quadraticCurveTo(138, 14 + tailWiggle * 0.5, 134 + tailWiggle * 0.7, 30 + tailWiggle * 0.7);
+                ctx.quadraticCurveTo(106, 18, 78, 6);
+                ctx.closePath();
                 ctx.fill();
 
-                // --- 3. 背鰭 & 胸鰭 ---
-                ctx.fillStyle = '#1e293b';
+                // --- 3. 背鰭 & 丸い胸鰭 ---
+                ctx.fillStyle = '#3b5878';
                 ctx.beginPath();
-                ctx.moveTo(20, -30);
-                ctx.quadraticCurveTo(40, -65, 65, -55);
-                ctx.quadraticCurveTo(45, -35, 45, -25);
+                ctx.moveTo(18, -36);
+                ctx.quadraticCurveTo(34, -66, 62, -54);
+                ctx.quadraticCurveTo(46, -40, 46, -26);
+                ctx.closePath();
                 ctx.fill();
 
+                ctx.fillStyle = '#4d7094';
                 ctx.beginPath();
-                ctx.moveTo(-10, 20);
-                ctx.quadraticCurveTo(-20, 60, -50, 50);
-                ctx.quadraticCurveTo(-25, 25, 10, 15);
+                ctx.moveTo(-14, 18);
+                ctx.quadraticCurveTo(-22, 66, -56, 58);
+                ctx.quadraticCurveTo(-46, 34, -6, 12);
+                ctx.closePath();
                 ctx.fill();
 
-                // --- 4. 胴体 ---
-                const bodyGrad = ctx.createLinearGradient(-100, -50, 100, 50);
-                bodyGrad.addColorStop(0, '#334155');
-                bodyGrad.addColorStop(0.5, '#1e293b');
-                bodyGrad.addColorStop(1, '#020617');
-
+                // --- 4. 胴体（ぷっくり丸い頭と、白いおなか） ---
+                const bodyPath = () => {
+                    ctx.beginPath();
+                    ctx.moveTo(-102, 0);
+                    ctx.bezierCurveTo(-104, -54, -44, -62, 8, -42);
+                    ctx.bezierCurveTo(48, -28, 84, -12, 102, -3);
+                    ctx.bezierCurveTo(86, 12, 50, 26, 12, 36);
+                    ctx.bezierCurveTo(-44, 52, -104, 42, -102, 0);
+                    ctx.closePath();
+                };
+                const bodyGrad = ctx.createLinearGradient(0, -60, 0, 46);
+                bodyGrad.addColorStop(0, '#2f4a6b');
+                bodyGrad.addColorStop(0.45, '#4d7094');
+                bodyGrad.addColorStop(0.72, '#a9c4da');
+                bodyGrad.addColorStop(1, '#eaf3fa');
                 ctx.fillStyle = bodyGrad;
-                ctx.beginPath();
-                ctx.moveTo(-80, -15);
-                ctx.quadraticCurveTo(-40, -45, 30, -35);
-                ctx.quadraticCurveTo(80, -25, 100, 0);
-                ctx.quadraticCurveTo(70, 30, 20, 30);
-                ctx.quadraticCurveTo(-40, 35, -80, 15);
-                ctx.closePath();
+                bodyPath();
                 ctx.fill();
-
-                // --- 5. 口内構造 ---
-                const openAngle = this.mouthOpen * 35;
-
-                ctx.fillStyle = '#090514';
-                ctx.beginPath();
-                ctx.moveTo(-90, -10 - openAngle * 0.3);
-                ctx.quadraticCurveTo(-20, 0, -20, 0);
-                ctx.quadraticCurveTo(-20, openAngle, -90, openAngle);
-                ctx.closePath();
-                ctx.fill();
-
-                // 鰓耙
-                ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = 'rgba(15, 30, 55, 0.55)';
                 ctx.lineWidth = 2;
-                ctx.beginPath();
-                for (let i = 0; i < 6; i++) {
-                    const gx = -40 - i * 7;
-                    ctx.moveTo(gx, -5);
-                    ctx.lineTo(gx - 3, openAngle * 0.6);
-                }
+                bodyPath();
                 ctx.stroke();
 
-                // 口内の発光帯
-                const mouthGlow = ctx.createRadialGradient(-75, -8 - openAngle * 0.2, 2, -75, -8 - openAngle * 0.2, 25);
-                mouthGlow.addColorStop(0, '#ffffff');
-                mouthGlow.addColorStop(0.4, '#7dd3fc');
-                mouthGlow.addColorStop(1, 'transparent');
+                // --- 5. 大きなお口（口の中は淡く光る） ---
+                const mTop = -2;
+                ctx.save();
+                bodyPath();
+                ctx.clip();
+                ctx.fillStyle = '#2a1030';
+                ctx.beginPath();
+                ctx.moveTo(-106, mTop);
+                ctx.quadraticCurveTo(-70, mTop - 6, -40, mTop + 2);
+                ctx.quadraticCurveTo(-36, mTop + openAngle * 0.6 + 8, -52, openAngle + 12);
+                ctx.quadraticCurveTo(-82, openAngle + 20, -106, openAngle + 8);
+                ctx.closePath();
+                ctx.fill();
 
+                const mouthGlow = ctx.createRadialGradient(-62, mTop + openAngle * 0.4, 2, -62, mTop + openAngle * 0.4, 30);
+                mouthGlow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+                mouthGlow.addColorStop(0.45, 'rgba(125, 211, 252, 0.7)');
+                mouthGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
                 ctx.fillStyle = mouthGlow;
                 ctx.beginPath();
-                ctx.ellipse(-75, -8 - openAngle * 0.1, 28, 8 + openAngle * 0.1, 0, 0, Math.PI * 2);
+                ctx.ellipse(-62, mTop + openAngle * 0.4 + 4, 30, 6 + openAngle * 0.35, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 上唇・下唇
-                ctx.fillStyle = '#334155';
+                // ちいさな舌
+                ctx.fillStyle = '#f9a8c4';
                 ctx.beginPath();
-                ctx.moveTo(-95, -12 - openAngle * 0.5);
-                ctx.quadraticCurveTo(-50, -35, -20, -15);
-                ctx.quadraticCurveTo(-50, -15 - openAngle * 0.3, -95, -12 - openAngle * 0.5);
+                ctx.ellipse(-70, openAngle + 9, 16, 4 + openAngle * 0.08, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.fillStyle = '#1e293b';
-                ctx.beginPath();
-                ctx.moveTo(-95, openAngle + 5);
-                ctx.quadraticCurveTo(-50, openAngle + 20, -20, 10);
-                ctx.quadraticCurveTo(-50, openAngle - 5, -95, openAngle + 5);
-                ctx.fill();
-
-                // 歯並び
+                // 小さな歯（上下）
                 ctx.fillStyle = '#f8fafc';
-                for (let x = -90; x < -30; x += 8) {
-                    ctx.fillRect(x, -10 - openAngle * 0.4, 2, 3);
-                    ctx.fillRect(x, openAngle + 2, 2, 3);
-                }
-
-                // --- 6. 目 & エラ ---
-                ctx.fillStyle = '#020617';
-                ctx.beginPath();
-                ctx.arc(-45, -22, 4.5, 0, Math.PI * 2);
-                ctx.fill();
-                
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath();
-                ctx.arc(-46, -23, 1.5, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.strokeStyle = '#0f172a';
-                ctx.lineWidth = 2.5;
-                for (let i = 0; i < 5; i++) {
+                for (let x = -98; x < -46; x += 7) {
                     ctx.beginPath();
-                    ctx.moveTo(10 + i * 6, -10);
-                    ctx.quadraticCurveTo(12 + i * 6, 0, 10 + i * 6, 12);
+                    ctx.moveTo(x, mTop - 1);
+                    ctx.lineTo(x + 3, mTop - 1);
+                    ctx.lineTo(x + 1.5, mTop + 3.5);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(x + 3, openAngle + 10);
+                    ctx.lineTo(x + 6, openAngle + 10);
+                    ctx.lineTo(x + 4.5, openAngle + 6);
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                // 銀色にひかる上唇のライン（メガマウスの特徴）
+                ctx.strokeStyle = '#e8f6ff';
+                ctx.lineWidth = 3;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-104, mTop - 1);
+                ctx.quadraticCurveTo(-70, mTop - 8, -38, mTop + 1);
+                ctx.stroke();
+                // 口角のえくぼ
+                ctx.strokeStyle = 'rgba(15, 30, 55, 0.6)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(-37, mTop + 6, 5, -1.2, 1.0);
+                ctx.stroke();
+
+                // --- 6. おなかのうす色・エラ ---
+                ctx.strokeStyle = 'rgba(25, 45, 75, 0.45)';
+                ctx.lineWidth = 2.2;
+                for (let i = 0; i < 4; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(6 + i * 7, -12);
+                    ctx.quadraticCurveTo(10 + i * 7, 2, 6 + i * 7, 16);
                     ctx.stroke();
                 }
+
+                // --- 7. 大きなきらきらの目とほっぺ ---
+                const eyeX = -62, eyeY = -22;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.ellipse(eyeX, eyeY, 10, 10 * blink + 0.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(15, 30, 55, 0.7)';
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
+                if (blink > 0.5) {
+                    ctx.fillStyle = '#0b1530';
+                    ctx.beginPath();
+                    ctx.arc(eyeX - 1, eyeY + 1, 6.6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(eyeX - 3.6, eyeY - 2.4, 2.6, 0, Math.PI * 2);
+                    ctx.arc(eyeX + 2.2, eyeY + 3, 1.3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+                ctx.beginPath();
+                ctx.ellipse(-40, -8, 8, 4.5, 0, 0, Math.PI * 2);
+                ctx.fill();
 
                 ctx.restore();
             }
