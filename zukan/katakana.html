@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=9b5b3e5f-27af-47eb-9ded-f49bae729c1d
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カタカナどうぶつはかせ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (M PLUS Rounded 1c) -->
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* 全身歩行アニメーション */
+        @keyframes walk-bounce {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(2deg); }
+        }
+
+        /* 左右に傾きながら歩くアニメーション */
+        @keyframes tilt-walk {
+            0%, 100% { transform: rotate(-8deg); }
+            50% { transform: rotate(8deg); }
+        }
+
+        .tilt-walk {
+            transform-origin: bottom center;
+            animation: tilt-walk 0.35s infinite ease-in-out;
+        }
+
+        /* 前足・後ろ足の歩行モーション */
+        @keyframes leg-front {
+            0%, 100% { transform: rotate(-18deg); }
+            50% { transform: rotate(18deg); }
+        }
+        @keyframes leg-back {
+            0%, 100% { transform: rotate(18deg); }
+            50% { transform: rotate(-18deg); }
+        }
+
+        /* 翼・ヒレのパタパタ */
+        @keyframes wing-flap {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-15deg); }
+        }
+
+        .walking-body {
+            animation: walk-bounce 0.5s infinite ease-in-out;
+        }
+
+        .leg-1 {
+            transform-origin: top center;
+            animation: leg-front 0.5s infinite ease-in-out;
+        }
+        .leg-2 {
+            transform-origin: top center;
+            animation: leg-back 0.5s infinite ease-in-out;
+        }
+        .wing-anim {
+            transform-origin: right center;
+            animation: wing-flap 0.4s infinite ease-in-out;
+        }
+
+        @keyframes happy-bounce {
+            0%, 100% { transform: translateY(0) scale(1); }
+            30% { transform: translateY(-30px) scale(1.15) rotate(-8deg); }
+            60% { transform: translateY(-15px) scale(1.05) rotate(8deg); }
+        }
+
+        @keyframes cry-shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px) rotate(-3deg); }
+            40%, 80% { transform: translateX(6px) rotate(3deg); }
+        }
+
+        @keyframes tear-drop {
+            0% { opacity: 1; transform: translateY(0) scale(0.6); }
+            80% { opacity: 0.9; transform: translateY(40px) scale(1.2); }
+            100% { opacity: 0; transform: translateY(60px) scale(0.4); }
+        }
+
+        @keyframes pop-star {
+            0% { opacity: 1; transform: translate(0, 0) scale(0.5) rotate(0deg); }
+            100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.5) rotate(360deg); }
+        }
+
+        .happy {
+            animation: happy-bounce 0.6s infinite ease-in-out !important;
+        }
+
+        .crying {
+            animation: cry-shake 0.5s infinite ease-in-out !important;
+        }
+
+        .tear {
+            position: absolute;
+            font-size: 24px;
+            animation: tear-drop 0.8s infinite linear;
+            pointer-events: none;
+            z-index: 30;
+        }
+
+        .star-effect {
+            position: absolute;
+            font-size: 28px;
+            animation: pop-star 0.8s forwards cubic-bezier(0.1, 0.8, 0.3, 1);
+            pointer-events: none;
+            z-index: 30;
+        }
+
+        /* ボタンの押し心地 */
+        .btn-choice {
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .btn-choice:active {
+            transform: translateY(4px);
+            box-shadow: none !important;
+        }
+
+        /* 雲のアニメーション */
+        @keyframes float-cloud {
+            from { transform: translateX(100vw); }
+            to { transform: translateX(-200px); }
+        }
+        .cloud-1 { animation: float-cloud 35s linear infinite; }
+        .cloud-2 { animation: float-cloud 50s linear infinite 15s; }
+
+        /* スクロールバーのカスタマイズ */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body class="bg-sky-200 min-h-screen flex flex-col justify-between overflow-hidden relative">
+
+    <!-- 雲背景 -->
+    <div class="absolute top-6 left-0 w-full pointer-events-none z-0">
+        <div class="cloud-1 absolute text-6xl opacity-80">☁️</div>
+        <div class="cloud-2 absolute top-8 text-7xl opacity-70">☁️</div>
+    </div>
+
+    <!-- ヘッダー（スコア＆設定＆モーダルボタン） -->
+    <header class="relative z-10 p-2 sm:p-4 flex flex-wrap justify-between items-center max-w-4xl mx-auto w-full gap-2">
+        <div class="flex items-center space-x-2">
+            <!-- スタートに戻るボタン -->
+            <button id="btn-back-to-start" class="bg-white/90 hover:bg-sky-50 backdrop-blur rounded-full px-3 py-1.5 shadow-md border-2 border-sky-300 flex items-center space-x-1 active:scale-95 transition-transform text-xs sm:text-sm font-bold text-sky-800">
+                <span>🏠</span>
+                <span>スタートにもどる</span>
+            </button>
+
+            <div class="bg-white/90 backdrop-blur rounded-full px-3 py-1.5 shadow-md border-2 border-sky-300 flex items-center space-x-1.5">
+                <span class="text-base sm:text-lg">📝</span>
+                <span class="text-xs sm:text-sm font-bold text-sky-800">だい <span id="question-num" class="text-base sm:text-xl text-sky-600 font-black">1</span> / <span id="total-questions" class="text-xs sm:text-sm text-gray-600">10</span> もん</span>
+            </div>
+
+            <div class="bg-white/90 backdrop-blur rounded-full px-3 py-1.5 shadow-md border-2 border-sky-300 flex items-center space-x-1.5">
+                <span class="text-base sm:text-lg">⭐</span>
+                <span class="text-xs sm:text-sm font-bold text-yellow-600">せいかい: <span id="score" class="text-base sm:text-xl text-orange-500 font-black">0</span></span>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-1.5">
+            <!-- スピード選択 -->
+            <div class="bg-white/90 backdrop-blur rounded-full px-2.5 py-1 shadow-md border-2 border-sky-300 flex items-center space-x-1">
+                <span class="text-xs font-bold text-gray-600 hidden sm:inline">スピード:</span>
+                <select id="speed-select" class="bg-sky-50 border border-sky-300 font-bold rounded-lg px-1.5 py-0.5 text-xs text-sky-800 focus:outline-none">
+                    <option value="15000">おそい (15秒)</option>
+                    <option value="10000" selected>ふつう (10秒)</option>
+                    <option value="5000">はやい (5秒)</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインステージ（動物が歩く場所） -->
+    <main class="relative z-10 flex-1 flex flex-col justify-end max-w-4xl mx-auto w-full px-2 my-2">
+        
+        <!-- 背景の景観（木や草） -->
+        <div class="relative w-full h-64 sm:h-80 bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-200 rounded-3xl border-4 border-white shadow-xl overflow-hidden flex flex-col justify-end">
+            
+            <!-- 遠景の山 -->
+            <div class="absolute bottom-12 left-10 text-7xl opacity-40 select-none">🏔️</div>
+            <div class="absolute bottom-12 right-20 text-8xl opacity-30 select-none">⛰️</div>
+            <div class="absolute bottom-16 left-1/2 text-6xl opacity-30 select-none">🌳</div>
+            <div class="absolute bottom-14 right-1/3 text-6xl opacity-40 select-none">🌲</div>
+
+            <!-- ひらがなヒント看板 -->
+            <div id="hint-board" class="absolute top-4 left-4 bg-amber-100/90 border-2 border-amber-400 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-md flex items-center space-x-2 transition-all z-20">
+                <span class="text-xs font-bold text-amber-800">あたまの もじ:</span>
+                <span id="hiragana-hint" class="text-xl sm:text-2xl font-black text-rose-500">？</span>
+                <!-- ヒントON/OFF切り替えボタン -->
+                <button id="btn-toggle-hint" class="bg-amber-300 hover:bg-amber-400 text-amber-900 font-bold text-xs px-2 py-1 rounded-full border border-amber-500 shadow active:scale-95 transition-transform" title="ヒントをひらく・隠す">
+                    💡 ヒント: OFF
+                </button>
+                <button id="btn-speaker" class="bg-amber-400 hover:bg-amber-500 text-white rounded-full p-1.5 shadow active:scale-95 transition-transform" title="こえをきく">
+                    🔊
+                </button>
+            </div>
+
+            <!-- カウントダウンタイマー & ゲージ -->
+            <div class="absolute top-4 right-4 flex items-center space-x-2 z-20 max-w-[180px] sm:max-w-xs w-full justify-end">
+                <div class="bg-white/90 backdrop-blur rounded-full px-3 py-1 shadow-md border-2 border-sky-300 flex items-center space-x-1 shrink-0">
+                    <span class="text-xs sm:text-sm font-black text-sky-800">⏱️ のこり <span id="countdown-sec" class="text-base sm:text-lg text-rose-500 font-black">18</span>秒</span>
+                </div>
+                <div class="flex-1 bg-white/70 h-4 rounded-full border-2 border-white p-0.5 overflow-hidden shadow-inner hidden sm:block">
+                    <div id="timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 rounded-full transition-all duration-75" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- アクションメッセージ吹き出し -->
+            <div id="speech-bubble" class="absolute top-16 right-6 bg-white border-3 border-sky-400 rounded-2xl p-3 shadow-lg hidden transform transition-all duration-300 z-20">
+                <p id="speech-text" class="text-base sm:text-xl font-bold text-gray-800"></p>
+            </div>
+
+            <!-- 歩くライン / 地面 -->
+            <div class="relative w-full h-16 bg-emerald-400 border-t-4 border-emerald-500 flex items-center">
+                <div class="w-full border-b-2 border-dashed border-emerald-300/60"></div>
+                
+                <div id="animal-container" class="absolute left-0 bottom-2 flex flex-col items-center cursor-pointer transition-transform duration-100">
+                    <div id="tear-container" class="relative w-0 h-0"></div>
+                    <div id="star-container" class="relative w-0 h-0"></div>
+                    
+                    <!-- 全身SVGグラフィック表示エリア -->
+                    <div id="animal-avatar" class="w-32 h-32 sm:w-40 sm:h-40 filter drop-shadow-md select-none walking-body">
+                        <!-- ここにSVGコードが挿入されます -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 操作パネル (カタカナ選択肢) -->
+    <footer class="relative z-10 max-w-4xl mx-auto w-full p-3 sm:p-4 mb-2">
+        <div class="bg-white/80 backdrop-blur border-4 border-white rounded-3xl p-4 shadow-xl">
+            <p class="text-center text-sm sm:text-base font-bold text-sky-800 mb-3">
+                あるいている どうぶつの なまえは どれかな？
+            </p>
+            <div id="choices-grid" class="grid grid-cols-2 gap-3 sm:gap-4">
+                <!-- 選択肢ボタンがJavaScriptで挿入されます -->
+            </div>
+        </div>
+    </footer>
+
+    <!-- スタート / つぎへ / けっか オーバレイ -->
+    <div id="overlay" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white border-4 border-amber-300 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl transform transition-all">
+            <div id="overlay-icon" class="text-6xl mb-3 animate-bounce">🦁</div>
+            <h2 id="overlay-title" class="text-2xl sm:text-3xl font-black text-amber-600 mb-2">
+                カタカナどうぶつはかせ
+            </h2>
+            <p id="overlay-msg" class="text-gray-600 font-bold mb-6 text-sm sm:text-base">
+                画面の おくを あるく どうぶつの なまえを えらんでね！（ぜんぶで 10もん）
+            </p>
+            <div class="flex flex-col gap-2.5">
+                <button id="btn-start" class="w-full bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-white font-black text-xl py-4 rounded-2xl shadow-lg border-b-4 border-orange-600 active:border-b-0 active:translate-y-1 transition-all">
+                    スタート！
+                </button>
+                <div class="grid grid-cols-2 gap-2 mt-1">
+                    <button id="btn-start-ranking" class="bg-amber-400 hover:bg-amber-500 text-white font-bold py-3 rounded-2xl border-b-4 border-amber-600 active:border-b-0 active:translate-y-0.5 text-sm sm:text-base shadow flex items-center justify-center gap-1">
+                        <span>🏆</span> ランキング
+                    </button>
+                    <button id="btn-start-zukan" class="bg-rose-400 hover:bg-rose-500 text-white font-bold py-3 rounded-2xl border-b-4 border-rose-600 active:border-b-0 active:translate-y-0.5 text-sm sm:text-base shadow flex items-center justify-center gap-1">
+                        <span>💖</span> どうぶつずかん
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ランキング モーダル -->
+    <div id="ranking-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white border-4 border-amber-400 rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl relative flex flex-col max-h-[85vh]">
+            <button id="btn-close-ranking" class="absolute top-3 right-3 bg-amber-100 text-amber-800 rounded-full w-8 h-8 font-black text-lg flex items-center justify-center hover:bg-amber-200">✕</button>
+            <h3 class="text-xl sm:text-2xl font-black text-amber-600 text-center mb-1 flex items-center justify-center gap-2">
+                <span>🏆</span> タイムランキング
+            </h3>
+            <p class="text-xs text-center text-gray-500 font-bold mb-4">せいかいのかず と かかったじかんの きろく</p>
+            
+            <div id="ranking-list" class="flex-1 overflow-y-auto custom-scrollbar space-y-2 pr-1">
+                <!-- ランキングデータが挿入されます -->
+            </div>
+            
+            <button id="btn-ranking-ok" class="mt-4 w-full bg-amber-400 hover:bg-amber-500 text-white font-black py-3 rounded-xl border-b-4 border-amber-600 active:translate-y-0.5">
+                とじる
+            </button>
+        </div>
+    </div>
+
+    <!-- マスターずかん モーダル -->
+    <div id="zukan-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-white border-4 border-rose-400 rounded-3xl p-4 sm:p-6 max-w-2xl w-full shadow-2xl relative flex flex-col h-[85vh]">
+            <button id="btn-close-zukan" class="absolute top-3 right-3 bg-rose-100 text-rose-800 rounded-full w-8 h-8 font-black text-lg flex items-center justify-center hover:bg-rose-200">✕</button>
+            
+            <div class="text-center mb-3">
+                <h3 class="text-xl sm:text-2xl font-black text-rose-500 flex items-center justify-center gap-2">
+                    <span>💖</span> どうぶつマスターずかん
+                </h3>
+                <p class="text-xs text-gray-600 font-bold mt-1">
+                    マスターした どうぶつ: <span id="mastered-count" class="text-rose-600 font-black text-base">0</span> / 44
+                    <span class="text-gray-400 text-[10px] ml-1">(3かい せいかい で マスター!)</span>
+                </p>
+            </div>
+
+            <!-- あ〜わ 44匹の動物グリッド -->
+            <div id="zukan-grid" class="flex-1 overflow-y-auto custom-scrollbar grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 p-1">
+                <!-- どうぶつカードがJSで挿入されます -->
+            </div>
+
+            <button id="btn-zukan-ok" class="mt-3 w-full bg-rose-400 hover:bg-rose-500 text-white font-black py-3 rounded-xl border-b-4 border-rose-600 active:translate-y-0.5">
+                とじる
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 全ての動物の頭・胴体・足・尾を全身グラフィックで生成 (全44種)
+        const ANIMAL_SVG_BUILDER = {
+            'アザラシ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 65 Q 10 50 25 45 Q 60 30 85 45 Q 105 50 110 65 Q 90 75 50 75 Q 20 75 15 65 Z" fill="#94a3b8"/><circle cx="92" cy="48" r="14" fill="#cbd5e1"/><circle cx="97" cy="44" r="2.5" fill="#1e293b"/><ellipse cx="102" cy="48" rx="3" ry="2" fill="#1e293b"/><path d="M 50 65 Q 65 75 55 82" stroke="#64748b" stroke-width="6" stroke-linecap="round" fill="none" class="wing-anim"/><path d="M 15 60 L 5 50 M 15 65 L 2 65 M 15 70 L 5 75" stroke="#64748b" stroke-width="4" stroke-linecap="round"/></svg>`,
+            'イヌ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 45 Q 5 25 15 30" stroke="#78350f" stroke-width="5" fill="none"/><rect x="25" y="65" width="8" height="22" rx="4" fill="#b45309" class="leg-2"/><rect x="75" y="65" width="8" height="22" rx="4" fill="#b45309" class="leg-2"/><rect x="20" y="40" width="65" height="30" rx="15" fill="#f59e0b"/><rect x="35" y="65" width="8" height="22" rx="4" fill="#f59e0b" class="leg-1"/><rect x="85" y="65" width="8" height="22" rx="4" fill="#f59e0b" class="leg-1"/><circle cx="92" cy="38" r="16" fill="#f59e0b"/><ellipse cx="85" cy="35" rx="5" ry="12" fill="#b45309"/><circle cx="98" cy="35" r="2.5" fill="#1e293b"/><ellipse cx="104" cy="38" rx="4" ry="3" fill="#1e293b"/></svg>`,
+            'ウサギ': `<svg viewBox="0 0 120 100" class="w-full h-full"><ellipse cx="78" cy="22" rx="5" ry="16" fill="#f472b6" stroke="#db2777" stroke-width="2"/><ellipse cx="88" cy="22" rx="5" ry="16" fill="#f472b6" stroke="#db2777" stroke-width="2"/><circle cx="20" cy="65" r="8" fill="#ffffff"/><ellipse cx="30" cy="72" rx="8" ry="15" fill="#e2e8f0" transform="rotate(45 30 72)" class="leg-2"/><ellipse cx="75" cy="75" rx="6" ry="12" fill="#e2e8f0" class="leg-2"/><ellipse cx="45" cy="58" rx="28" ry="20" fill="#ffffff"/><ellipse cx="45" cy="74" rx="10" ry="16" fill="#ffffff" transform="rotate(45 45 74)" class="leg-1"/><ellipse cx="80" cy="75" rx="6" ry="12" fill="#ffffff" class="leg-1"/><circle cx="82" cy="42" r="15" fill="#ffffff"/><circle cx="87" cy="39" r="2.5" fill="#1e293b"/><circle cx="94" cy="42" r="2" fill="#f43f5e"/></svg>`,
+            'エリマキトカゲ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 65 Q 30 75 45 55" stroke="#15803d" stroke-width="4" fill="none"/><rect x="35" y="62" width="6" height="20" fill="#16a34a" class="leg-2"/><rect x="70" y="62" width="6" height="20" fill="#16a34a" class="leg-2"/><ellipse cx="50" cy="52" rx="30" ry="12" fill="#22c55e"/><rect x="42" y="62" width="6" height="20" fill="#22c55e" class="leg-1"/><rect x="78" y="62" width="6" height="20" fill="#22c55e" class="leg-1"/><polygon points="75,25 95,50 75,65 65,45" fill="#eab308"/><circle cx="82" cy="42" r="10" fill="#22c55e"/><circle cx="86" cy="39" r="2" fill="#1e293b"/></svg>`,
+            'オオカミ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 20 45 Q 5 35 10 55" stroke="#475569" stroke-width="6" fill="none"/><rect x="30" y="62" width="7" height="24" fill="#475569" class="leg-2"/><rect x="75" y="62" width="7" height="24" fill="#475569" class="leg-2"/><rect x="25" y="38" width="60" height="28" rx="12" fill="#64748b"/><rect x="38" y="62" width="7" height="24" fill="#64748b" class="leg-1"/><rect x="83" y="62" width="7" height="24" fill="#64748b" class="leg-1"/><polygon points="80,25 88,40 76,40" fill="#64748b"/><circle cx="88" cy="38" r="14" fill="#64748b"/><polygon points="98,38 110,42 98,46" fill="#64748b"/><circle cx="92" cy="35" r="2.5" fill="#facc15"/></svg>`,
+            'カンガルー': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 30 70 C 10 75 5 50 15 40" stroke="#b45309" stroke-width="10" stroke-linecap="round" fill="none"/><ellipse cx="40" cy="78" rx="16" ry="6" fill="#b45309" class="leg-2"/><ellipse cx="50" cy="55" rx="20" ry="25" fill="#d97706"/><ellipse cx="48" cy="78" rx="18" ry="6" fill="#d97706" class="leg-1"/><path d="M 60 50 Q 72 50 68 62 Z" fill="#f59e0b"/><circle cx="70" cy="32" r="12" fill="#d97706"/><polygon points="65,18 72,28 62,28" fill="#d97706"/><circle cx="74" cy="29" r="2" fill="#1e293b"/></svg>`,
+            'キリン': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 20 50 Q 10 65 15 70" stroke="#d97706" stroke-width="4" fill="none"/><rect x="30" y="60" width="6" height="32" fill="#b45309" class="leg-2"/><rect x="58" y="60" width="6" height="32" fill="#b45309" class="leg-2"/><ellipse cx="42" cy="50" rx="22" ry="15" fill="#f59e0b"/><circle cx="36" cy="46" r="3" fill="#b45309"/><circle cx="48" cy="52" r="4" fill="#b45309"/><path d="M 52 50 L 72 18 L 82 20 L 60 52 Z" fill="#f59e0b"/><rect x="36" y="60" width="6" height="32" fill="#f59e0b" class="leg-1"/><rect x="64" y="60" width="6" height="32" fill="#f59e0b" class="leg-1"/><ellipse cx="80" cy="18" rx="10" ry="6" fill="#f59e0b"/><line x1="78" y1="12" x2="76" y2="6" stroke="#b45309" stroke-width="3"/><circle cx="83" cy="16" r="2" fill="#1e293b"/></svg>`,
+            'クマ': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="30" y="60" width="12" height="25" rx="5" fill="#451a03" class="leg-2"/><rect x="75" y="60" width="12" height="25" rx="5" fill="#451a03" class="leg-2"/><rect x="22" y="35" width="70" height="38" rx="18" fill="#78350f"/><rect x="40" y="60" width="12" height="25" rx="5" fill="#78350f" class="leg-1"/><rect x="85" y="60" width="12" height="25" rx="5" fill="#78350f" class="leg-1"/><circle cx="92" cy="38" r="16" fill="#78350f"/><circle cx="88" cy="24" r="5" fill="#78350f"/><ellipse cx="98" cy="42" rx="6" ry="5" fill="#fde68a"/><circle cx="95" cy="35" r="2.5" fill="#1e293b"/><circle cx="100" cy="40" r="2" fill="#1e293b"/></svg>`,
+            'ケムシ': `<svg viewBox="0 0 120 100" class="w-full h-full"><circle cx="25" cy="60" r="14" fill="#84cc16"/><circle cx="42" cy="60" r="14" fill="#65a30d"/><circle cx="59" cy="60" r="14" fill="#84cc16"/><circle cx="76" cy="60" r="14" fill="#65a30d"/><circle cx="93" cy="58" r="16" fill="#84cc16"/><line x1="93" y1="44" x2="96" y2="30" stroke="#4d7c0f" stroke-width="3"/><circle cx="98" cy="54" r="3" fill="#1e293b"/><path d="M20 74 L20 82 M30 74 L30 82 M40 74 L40 82 M50 74 L50 82 M60 74 L60 82 M70 74 L70 82 M80 74 L80 82" stroke="#3f6212" stroke-width="4" class="leg-1"/></svg>`,
+            'コアラ': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="30" y="60" width="10" height="22" rx="5" fill="#475569" class="leg-2"/><rect x="70" y="60" width="10" height="22" rx="5" fill="#475569" class="leg-2"/><rect x="25" y="40" width="60" height="30" rx="15" fill="#94a3b8"/><rect x="38" y="60" width="10" height="22" rx="5" fill="#94a3b8" class="leg-1"/><rect x="78" y="60" width="10" height="22" rx="5" fill="#94a3b8" class="leg-1"/><circle cx="85" cy="38" r="16" fill="#94a3b8"/><circle cx="80" cy="24" r="8" fill="#94a3b8"/><circle cx="80" cy="24" r="5" fill="#cbd5e1"/><circle cx="90" cy="35" r="2.5" fill="#1e293b"/><ellipse cx="96" cy="40" rx="4" ry="7" fill="#1e293b"/></svg>`,
+            'サイ': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="30" y="58" width="12" height="25" fill="#475569" class="leg-2"/><rect x="75" y="58" width="12" height="25" fill="#475569" class="leg-2"/><rect x="20" y="35" width="72" height="32" rx="12" fill="#64748b"/><rect x="40" y="58" width="12" height="25" fill="#64748b" class="leg-1"/><rect x="85" y="58" width="12" height="25" fill="#64748b" class="leg-1"/><polygon points="88,35 108,48 88,55" fill="#64748b"/><polygon points="102,32 108,44 98,44" fill="#cbd5e1"/><circle cx="94" cy="42" r="2.5" fill="#1e293b"/></svg>`,
+            'シマウマ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 18 45 Q 8 60 12 68" stroke="#1e293b" stroke-width="4" fill="none"/><rect x="28" y="60" width="6" height="28" fill="#94a3b8" class="leg-2"/><rect x="68" y="60" width="6" height="28" fill="#94a3b8" class="leg-2"/><ellipse cx="42" cy="50" rx="26" ry="16" fill="#ffffff" stroke="#1e293b" stroke-width="2"/><path d="M 40 36 L 42 64 M 50 34 L 52 66 M 30 38 L 32 62" stroke="#1e293b" stroke-width="3"/><rect x="36" y="60" width="6" height="28" fill="#ffffff" stroke="#1e293b" stroke-width="1" class="leg-1"/><rect x="76" y="60" width="6" height="28" fill="#ffffff" stroke="#1e293b" stroke-width="1" class="leg-1"/><path d="M 58 48 L 78 22 L 88 25 L 68 52 Z" fill="#ffffff" stroke="#1e293b" stroke-width="2"/><ellipse cx="86" cy="22" rx="10" ry="6" fill="#ffffff" stroke="#1e293b" stroke-width="2"/><circle cx="89" cy="20" r="2" fill="#1e293b"/></svg>`,
+            'スズメ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 25 70 L 25 82 M 35 70 L 35 82" stroke="#78350f" stroke-width="3" class="leg-1"/><path d="M 10 50 L 30 58 L 10 62 Z" fill="#78350f"/><ellipse cx="45" cy="52" rx="25" ry="18" fill="#b45309"/><ellipse cx="48" cy="55" rx="16" ry="10" fill="#78350f" class="wing-anim"/><circle cx="68" cy="40" r="12" fill="#78350f"/><circle cx="66" cy="45" r="4" fill="#ffffff"/><polygon points="78,38 88,42 78,44" fill="#f59e0b"/><circle cx="72" cy="38" r="2" fill="#1e293b"/></svg>`,
+            'セミ': `<svg viewBox="0 0 120 100" class="w-full h-full"><ellipse cx="50" cy="50" rx="25" ry="16" fill="#78350f"/><circle cx="72" cy="50" r="12" fill="#451a03"/><circle cx="76" cy="44" r="3" fill="#ef4444"/><ellipse cx="42" cy="42" rx="28" ry="10" fill="#93c5fd" opacity="0.7" transform="rotate(-10 42 42)" class="wing-anim"/><path d="M35 66 L28 78 M50 66 L50 78 M65 62 L70 78" stroke="#451a03" stroke-width="3" class="leg-1"/></svg>`,
+            'ゾウ': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="25" y="55" width="14" height="30" rx="4" fill="#475569" class="leg-2"/><rect x="70" y="55" width="14" height="30" rx="4" fill="#475569" class="leg-2"/><rect x="15" y="30" width="75" height="42" rx="18" fill="#94a3b8"/><rect x="36" y="55" width="14" height="30" rx="4" fill="#94a3b8" class="leg-1"/><rect x="82" y="55" width="14" height="30" rx="4" fill="#94a3b8" class="leg-1"/><circle cx="85" cy="40" r="20" fill="#94a3b8"/><circle cx="72" cy="38" r="14" fill="#cbd5e1" stroke="#475569" stroke-width="2"/><path d="M 95 45 C 110 48 115 65 105 75 C 100 80 95 70 100 65" fill="none" stroke="#94a3b8" stroke-width="8" stroke-linecap="round"/><circle cx="92" cy="35" r="3" fill="#1e293b"/></svg>`,
+            'タヌキ': `<svg viewBox="0 0 120 100" class="w-full h-full"><ellipse cx="15" cy="50" rx="12" ry="7" fill="#b45309" transform="rotate(-20 15 50)"/><rect x="28" y="62" width="7" height="22" fill="#451a03" class="leg-2"/><rect x="72" y="62" width="7" height="22" fill="#451a03" class="leg-2"/><rect x="22" y="40" width="60" height="26" rx="13" fill="#d97706"/><rect x="36" y="62" width="7" height="22" fill="#d97706" class="leg-1"/><rect x="80" y="62" width="7" height="22" fill="#d97706" class="leg-1"/><circle cx="84" cy="38" r="14" fill="#d97706"/><ellipse cx="88" cy="38" rx="6" ry="4" fill="#1e293b"/><circle cx="86" cy="36" r="2" fill="#ffffff"/></svg>`,
+            'チーター': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 40 Q 2 20 10 50" stroke="#d97706" stroke-width="4" fill="none"/><rect x="28" y="58" width="5" height="28" fill="#d97706" class="leg-2"/><rect x="75" y="58" width="5" height="28" fill="#d97706" class="leg-2"/><ellipse cx="48" cy="48" rx="32" ry="14" fill="#f59e0b"/><circle cx="35" cy="45" r="2.5" fill="#78350f"/><circle cx="50" cy="50" r="2.5" fill="#78350f"/><rect x="36" y="58" width="5" height="28" fill="#f59e0b" class="leg-1"/><rect x="83" y="58" width="5" height="28" fill="#f59e0b" class="leg-1"/><circle cx="88" cy="35" r="12" fill="#f59e0b"/><circle cx="92" cy="32" r="2" fill="#1e293b"/></svg>`,
+            'ツバメ': `<svg viewBox="0 0 120 100" class="w-full h-full"><polygon points="10,35 30,52 5,65" fill="#0f172a"/><ellipse cx="48" cy="52" rx="24" ry="12" fill="#1e293b"/><path d="M 35 50 Q 55 30 65 52 Z" fill="#334155" class="wing-anim"/><circle cx="70" cy="45" r="10" fill="#0f172a"/><path d="M65 50 Q 72 55 75 50" fill="#f97316"/><polygon points="78,43 88,46 78,48" fill="#f59e0b"/><circle cx="73" cy="42" r="2" fill="#ffffff"/><path d="M40 64 L40 76 M50 64 L50 76" stroke="#0f172a" stroke-width="2" class="leg-1"/></svg>`,
+            'テントウムシ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 20 55 Q 50 20 80 55 Z" fill="#ef4444"/><circle cx="38" cy="42" r="4" fill="#1e293b"/><circle cx="55" cy="36" r="5" fill="#1e293b"/><circle cx="68" cy="45" r="4" fill="#1e293b"/><circle cx="85" cy="52" r="10" fill="#1e293b"/><circle cx="88" cy="49" r="2" fill="#ffffff"/><path d="M 30 55 L 25 72 M 50 55 L 50 72 M 70 55 L 75 72" stroke="#1e293b" stroke-width="4" class="leg-1"/></svg>`,
+            'トラ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 45 Q 5 25 12 30" stroke="#c2410c" stroke-width="5" fill="none"/><rect x="28" y="60" width="8" height="24" fill="#c2410c" class="leg-2"/><rect x="72" y="60" width="8" height="24" fill="#c2410c" class="leg-2"/><rect x="22" y="38" width="62" height="28" rx="12" fill="#ea580c"/><path d="M35 38 L37 55 M50 38 L52 55 M65 38 L67 55" stroke="#1e293b" stroke-width="3"/><rect x="36" y="60" width="8" height="24" fill="#ea580c" class="leg-1"/><rect x="80" y="60" width="8" height="24" fill="#ea580c" class="leg-1"/><circle cx="88" cy="36" r="15" fill="#ea580c"/><circle cx="93" cy="33" r="2.5" fill="#1e293b"/></svg>`,
+            'ナマケモノ': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="25" y="42" width="60" height="26" rx="13" fill="#78350f"/><path d="M 32 55 C 20 70 30 80 35 78" stroke="#d97706" stroke-width="6" fill="none" class="leg-2"/><path d="M 72 55 C 85 70 75 80 70 78" stroke="#d97706" stroke-width="6" fill="none" class="leg-1"/><circle cx="82" cy="42" r="13" fill="#fef3c7"/><ellipse cx="85" cy="42" rx="5" ry="3" fill="#78350f"/><circle cx="84" cy="41" r="1.5" fill="#ffffff"/></svg>`,
+            'ニワトリ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 50 Q 5 40 20 60 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><path d="M 35 68 L 35 82 M 50 68 L 50 82" stroke="#f59e0b" stroke-width="4" class="leg-1"/><ellipse cx="42" cy="52" rx="24" ry="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><path d="M 55 20 Q 62 10 68 22 Q 75 12 78 25 Z" fill="#ef4444"/><path d="M 50 50 L 68 28 L 78 35 L 58 58 Z" fill="#ffffff"/><circle cx="72" cy="30" r="10" fill="#ffffff"/><polygon points="80,28 92,32 80,36" fill="#f59e0b"/><circle cx="75" cy="28" r="2" fill="#1e293b"/></svg>`,
+            'ヌー': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 48 L 8 62" stroke="#1e293b" stroke-width="4"/><rect x="28" y="58" width="8" height="26" fill="#334155" class="leg-2"/><rect x="72" y="58" width="8" height="26" fill="#334155" class="leg-2"/><rect x="20" y="36" width="62" height="30" rx="10" fill="#475569"/><rect x="36" y="58" width="8" height="26" fill="#475569" class="leg-1"/><rect x="80" y="58" width="8" height="26" fill="#475569" class="leg-1"/><path d="M 75 30 L 92 38 L 85 52 Z" fill="#334155"/><path d="M 82 22 Q 95 18 90 30" stroke="#cbd5e1" stroke-width="4" fill="none"/><circle cx="86" cy="36" r="2.5" fill="#facc15"/></svg>`,
+            'ネコ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 45 Q 5 20 20 25" stroke="#c2410c" stroke-width="4" fill="none"/><rect x="28" y="60" width="6" height="22" fill="#c2410c" class="leg-2"/><rect x="72" y="60" width="6" height="22" fill="#c2410c" class="leg-2"/><rect x="22" y="40" width="58" height="24" rx="12" fill="#fb923c"/><rect x="36" y="60" width="6" height="22" fill="#fb923c" class="leg-1"/><rect x="80" y="60" width="6" height="22" fill="#fb923c" class="leg-1"/><polygon points="78,22 86,34 74,34" fill="#fb923c"/><circle cx="84" cy="38" r="13" fill="#fb923c"/><circle cx="88" cy="35" r="2.5" fill="#1e293b"/><line x1="92" y1="38" x2="104" y2="36" stroke="#1e293b" stroke-width="1.5"/></svg>`,
+            'ノコギリクワガタ': `<svg viewBox="0 0 120 100" class="w-full h-full"><ellipse cx="45" cy="50" rx="25" ry="15" fill="#451a03"/><rect x="65" y="40" width="15" height="20" rx="4" fill="#78350f"/><path d="M 78 42 C 95 30 110 32 105 40 M 78 58 C 95 70 110 68 105 60" stroke="#451a03" stroke-width="4" fill="none"/><path d="M30 62 L22 76 M45 62 L45 76 M60 60 L65 76" stroke="#451a03" stroke-width="3" class="leg-1"/></svg>`,
+            'ハリネズミ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 55 Q 40 15 70 42 Z" fill="#78350f"/><path d="M 20 30 L 25 40 M 35 22 L 38 35 M 50 20 L 50 35 M 62 25 L 58 38" stroke="#451a03" stroke-width="3"/><ellipse cx="50" cy="58" rx="30" ry="16" fill="#fde68a"/><rect x="32" y="68" width="5" height="12" fill="#d97706" class="leg-2"/><rect x="62" y="68" width="5" height="12" fill="#d97706" class="leg-2"/><rect x="40" y="68" width="5" height="12" fill="#f59e0b" class="leg-1"/><rect x="70" y="68" width="5" height="12" fill="#f59e0b" class="leg-1"/><polygon points="75,50 92,60 75,66" fill="#fde68a"/><circle cx="80" cy="55" r="2" fill="#1e293b"/></svg>`,
+            'ヒツジ': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="28" y="60" width="7" height="22" fill="#475569" class="leg-2"/><rect x="72" y="60" width="7" height="22" fill="#475569" class="leg-2"/><circle cx="35" cy="45" r="16" fill="#f8fafc"/><circle cx="52" cy="42" r="18" fill="#f8fafc"/><circle cx="68" cy="45" r="16" fill="#f8fafc"/><rect x="36" y="60" width="7" height="22" fill="#64748b" class="leg-1"/><rect x="80" y="60" width="7" height="22" fill="#64748b" class="leg-1"/><circle cx="85" cy="42" r="12" fill="#475569"/><circle cx="89" cy="40" r="2" fill="#ffffff"/></svg>`,
+            'フクロウ': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="45" y="72" width="5" height="12" fill="#f59e0b" class="leg-1"/><rect x="58" y="72" width="5" height="12" fill="#f59e0b" class="leg-1"/><ellipse cx="52" cy="50" rx="20" ry="26" fill="#78350f"/><ellipse cx="42" cy="52" rx="10" ry="18" fill="#b45309" class="wing-anim"/><circle cx="45" cy="38" r="8" fill="#ffffff"/><circle cx="59" cy="38" r="8" fill="#ffffff"/><circle cx="45" cy="38" r="3" fill="#1e293b"/><circle cx="59" cy="38" r="3" fill="#1e293b"/><polygon points="52,42 48,48 56,48" fill="#f59e0b"/></svg>`,
+            'ヘビ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 10 65 Q 25 45 40 65 T 70 65 T 95 50" fill="none" stroke="#22c55e" stroke-width="12" stroke-linecap="round"/><circle cx="96" cy="48" r="8" fill="#22c55e"/><circle cx="98" cy="45" r="2" fill="#1e293b"/><path d="M 104 48 L 114 48 M 110 45 L 114 48 L 110 51" stroke="#ef4444" stroke-width="2"/></svg>`,
+            'ホタル': `<svg viewBox="0 0 120 100" class="w-full h-full"><circle cx="25" cy="52" r="16" fill="#facc15" opacity="0.8" class="animate-pulse"/><ellipse cx="45" cy="52" rx="18" ry="12" fill="#1e293b"/><ellipse cx="42" cy="42" rx="20" ry="8" fill="#cbd5e1" opacity="0.6" transform="rotate(-15 42 42)" class="wing-anim"/><circle cx="66" cy="52" r="8" fill="#ef4444"/><circle cx="70" cy="50" r="2" fill="#ffffff"/><path d="M35 62 L30 74 M48 62 L48 74 M60 60 L62 74" stroke="#1e293b" stroke-width="2.5" class="leg-1"/></svg>`,
+            'マンモス': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="25" y="55" width="14" height="30" fill="#451a03" class="leg-2"/><rect x="70" y="55" width="14" height="30" fill="#451a03" class="leg-2"/><rect x="15" y="30" width="75" height="40" rx="18" fill="#78350f"/><rect x="36" y="55" width="14" height="30" fill="#78350f" class="leg-1"/><rect x="82" y="55" width="14" height="30" fill="#78350f" class="leg-1"/><circle cx="85" cy="38" r="18" fill="#78350f"/><path d="M 85 48 C 105 40 115 25 100 20" stroke="#fef3c7" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M 90 48 C 105 55 100 70 95 75" stroke="#78350f" stroke-width="7" fill="none"/><circle cx="90" cy="35" r="2.5" fill="#1e293b"/></svg>`,
+            'ミミズ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 65 Q 35 45 55 65 T 95 55" fill="none" stroke="#f472b6" stroke-width="10" stroke-linecap="round"/><circle cx="95" cy="54" r="6" fill="#f472b6"/><circle cx="97" cy="52" r="1.5" fill="#1e293b"/></svg>`,
+            'ムササビ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 25 35 L 75 35 L 85 65 L 15 65 Z" fill="#b45309"/><circle cx="15" cy="50" r="10" fill="#78350f"/><rect x="25" y="65" width="6" height="14" fill="#78350f" class="leg-1"/><rect x="75" y="65" width="6" height="14" fill="#78350f" class="leg-1"/><circle cx="85" cy="38" r="12" fill="#d97706"/><circle cx="90" cy="35" r="2.5" fill="#1e293b"/></svg>`,
+            'メダカ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 10 50 L 30 38 L 30 62 Z" fill="#fef08a"/><ellipse cx="55" cy="50" rx="30" ry="14" fill="#fef08a" stroke="#eab308" stroke-width="2"/><circle cx="72" cy="46" r="3" fill="#1e293b"/><path d="M 45 50 Q 55 38 48 30" stroke="#eab308" stroke-width="3" fill="none" class="wing-anim"/></svg>`,
+            'モグラ': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="28" y="62" width="8" height="18" fill="#1e293b" class="leg-2"/><rect x="68" y="62" width="8" height="18" fill="#1e293b" class="leg-2"/><ellipse cx="50" cy="48" rx="32" ry="20" fill="#475569"/><rect x="36" y="62" width="8" height="18" fill="#475569" class="leg-1"/><rect x="76" y="62" width="8" height="18" fill="#475569" class="leg-1"/><polygon points="80,40 102,50 80,58" fill="#fbcfe8"/><circle cx="82" cy="45" r="2" fill="#1e293b"/><path d="M 92 52 L 102 60 M 94 48 L 105 52" stroke="#f43f5e" stroke-width="3"/></svg>`,
+            'ヤギ': `<svg viewBox="0 0 120 100" class="w-full h-full"><rect x="28" y="58" width="6" height="26" fill="#cbd5e1" class="leg-2"/><rect x="68" y="58" width="6" height="26" fill="#cbd5e1" class="leg-2"/><ellipse cx="45" cy="48" rx="25" ry="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><rect x="36" y="58" width="6" height="26" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" class="leg-1"/><rect x="76" y="58" width="6" height="26" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" class="leg-1"/><polygon points="65,48 85,25 75,20" fill="#ffffff"/><path d="M 72 20 Q 60 10 65 5" stroke="#94a3b8" stroke-width="3" fill="none"/><circle cx="78" cy="28" r="2" fill="#1e293b"/><polygon points="82,32 90,40 80,36" fill="#f1f5f9"/></svg>`,
+            'ユニコーン': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 45 Q 5 60 10 70" stroke="#f472b6" stroke-width="5" fill="none"/><rect x="28" y="58" width="6" height="28" fill="#fbcfe8" class="leg-2"/><rect x="68" y="58" width="6" height="28" fill="#fbcfe8" class="leg-2"/><ellipse cx="45" cy="48" rx="25" ry="16" fill="#ffffff" stroke="#f472b6" stroke-width="2"/><rect x="36" y="58" width="6" height="28" fill="#ffffff" stroke="#f472b6" stroke-width="1" class="leg-1"/><rect x="76" y="58" width="6" height="28" fill="#ffffff" stroke="#f472b6" stroke-width="1" class="leg-1"/><path d="M 55 45 L 75 18 L 85 22 L 68 52 Z" fill="#ffffff"/><polygon points="78,18 95,2 84,22" fill="#facc15"/><circle cx="80" cy="24" r="2" fill="#1e293b"/></svg>`,
+            'ヨウム': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 50 L 30 70 L 10 70 Z" fill="#ef4444"/><rect x="42" y="72" width="4" height="14" fill="#64748b" class="leg-1"/><rect x="52" y="72" width="4" height="14" fill="#64748b" class="leg-1"/><ellipse cx="48" cy="52" rx="20" ry="24" fill="#94a3b8"/><ellipse cx="42" cy="54" rx="10" ry="16" fill="#64748b" class="wing-anim"/><circle cx="62" cy="36" r="12" fill="#e2e8f0"/><path d="M 70 34 Q 85 36 74 48 Z" fill="#1e293b"/><circle cx="64" cy="34" r="2.5" fill="#facc15"/></svg>`,
+            'ライオン': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 45 Q 2 25 10 30" stroke="#c2410c" stroke-width="4" fill="none"/><rect x="28" y="60" width="8" height="24" fill="#c2410c" class="leg-2"/><rect x="72" y="60" width="8" height="24" fill="#c2410c" class="leg-2"/><rect x="22" y="38" width="58" height="28" rx="12" fill="#fbbf24"/><circle cx="78" cy="38" r="20" fill="#ea580c"/><rect x="36" y="60" width="8" height="24" fill="#fbbf24" class="leg-1"/><rect x="80" y="60" width="8" height="24" fill="#fbbf24" class="leg-1"/><circle cx="82" cy="38" r="13" fill="#fde047"/><circle cx="86" cy="35" r="2.5" fill="#1e293b"/></svg>`,
+            'リス': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 30 70 C -10 50 10 10 35 30 C 25 45 35 60 45 60 Z" fill="#d97706"/><rect x="42" y="68" width="6" height="16" fill="#b45309" class="leg-2"/><rect x="68" y="68" width="6" height="16" fill="#b45309" class="leg-2"/><ellipse cx="55" cy="58" rx="18" ry="14" fill="#f59e0b"/><rect x="50" y="68" width="6" height="16" fill="#f59e0b" class="leg-1"/><rect x="76" y="68" width="6" height="16" fill="#f59e0b" class="leg-1"/><circle cx="75" cy="42" r="12" fill="#f59e0b"/><circle cx="80" cy="39" r="2.5" fill="#1e293b"/></svg>`,
+            'ルリスズメダイ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 15 50 L 35 32 L 35 68 Z" fill="#0284c7"/><ellipse cx="58" cy="50" rx="30" ry="20" fill="#0284c7" stroke="#38bdf8" stroke-width="2"/><circle cx="76" cy="45" r="3.5" fill="#1e293b"/><path d="M 48 50 Q 60 35 52 25" stroke="#38bdf8" stroke-width="4" fill="none" class="wing-anim"/></svg>`,
+            'レッサーパンダ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 25 50 C 0 50 5 25 20 28" stroke="#ea580c" stroke-width="12" stroke-linecap="round" fill="none"/><rect x="30" y="60" width="7" height="22" fill="#78350f" class="leg-2"/><rect x="72" y="60" width="7" height="22" fill="#78350f" class="leg-2"/><rect x="24" y="38" width="58" height="26" rx="12" fill="#ea580c"/><rect x="38" y="60" width="7" height="22" fill="#ea580c" class="leg-1"/><rect x="80" y="60" width="7" height="22" fill="#ea580c" class="leg-1"/><circle cx="84" cy="36" r="14" fill="#ea580c"/><polygon points="80,20 86,30 76,30" fill="#ea580c"/><circle cx="88" cy="34" r="2.5" fill="#1e293b"/></svg>`,
+            'ロバ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 18 45 Q 8 60 12 68" stroke="#475569" stroke-width="4" fill="none"/><rect x="28" y="58" width="6" height="28" fill="#475569" class="leg-2"/><rect x="68" y="58" width="6" height="28" fill="#475569" class="leg-2"/><ellipse cx="42" cy="48" rx="24" ry="16" fill="#64748b"/><rect x="36" y="58" width="6" height="28" fill="#64748b" class="leg-1"/><rect x="76" y="58" width="6" height="28" fill="#64748b" class="leg-1"/><path d="M 52 45 L 72 18 L 82 22 L 65 50 Z" fill="#64748b"/><ellipse cx="70" cy="10" rx="4" ry="12" fill="#64748b"/><ellipse cx="82" cy="20" rx="10" ry="6" fill="#64748b"/><circle cx="85" cy="18" r="2" fill="#1e293b"/></svg>`,
+            'ワニ': `<svg viewBox="0 0 120 100" class="w-full h-full"><path d="M 10 55 Q 25 45 40 55" stroke="#15803d" stroke-width="6" fill="none"/><rect x="35" y="58" width="7" height="18" fill="#15803d" class="leg-2"/><rect x="70" y="58" width="7" height="18" fill="#15803d" class="leg-2"/><ellipse cx="55" cy="55" rx="35" ry="12" fill="#16a34a"/><path d="M 30 43 L 34 40 M 45 43 L 49 40 M 60 43 L 64 40" stroke="#15803d" stroke-width="3"/><rect x="42" y="58" width="7" height="18" fill="#16a34a" class="leg-1"/><rect x="78" y="58" width="7" height="18" fill="#16a34a" class="leg-1"/><polygon points="75,48 112,50 75,60" fill="#16a34a"/><circle cx="82" cy="46" r="2.5" fill="#1e293b"/></svg>`
+        };
+
+        const ANIMAL_DATA = [
+            { ch: 'あ', name: 'アザラシ' },
+            { ch: 'い', name: 'イヌ' },
+            { ch: 'う', name: 'ウサギ' },
+            { ch: 'え', name: 'エリマキトカゲ' },
+            { ch: 'お', name: 'オオカミ' },
+            { ch: 'か', name: 'カンガルー' },
+            { ch: 'き', name: 'キリン' },
+            { ch: 'く', name: 'クマ' },
+            { ch: 'け', name: 'ケムシ' },
+            { ch: 'こ', name: 'コアラ' },
+            { ch: 'さ', name: 'サイ' },
+            { ch: 'し', name: 'シマウマ' },
+            { ch: 'す', name: 'スズメ' },
+            { ch: 'せ', name: 'セミ' },
+            { ch: 'そ', name: 'ゾウ' },
+            { ch: 'た', name: 'タヌキ' },
+            { ch: 'ち', name: 'チーター' },
+            { ch: 'つ', name: 'ツバメ' },
+            { ch: 'て', name: 'テントウムシ' },
+            { ch: 'と', name: 'トラ' },
+            { ch: 'な', name: 'ナマケモノ' },
+            { ch: 'に', name: 'ニワトリ' },
+            { ch: 'ぬ', name: 'ヌー' },
+            { ch: 'ね', name: 'ネコ' },
+            { ch: 'の', name: 'ノコギリクワガタ' },
+            { ch: 'は', name: 'ハリネズミ' },
+            { ch: 'ひ', name: 'ヒツジ' },
+            { ch: 'ふ', name: 'フクロウ' },
+            { ch: 'へ', name: 'ヘビ' },
+            { ch: 'ほ', name: 'ホタル' },
+            { ch: 'ま', name: 'マンモス' },
+            { ch: 'み', name: 'ミミズ' },
+            { ch: 'む', name: 'ムササビ' },
+            { ch: 'め', name: 'メダカ' },
+            { ch: 'も', name: 'モグラ' },
+            { ch: 'や', name: 'ヤギ' },
+            { ch: 'ゆ', name: 'ユニコーン' },
+            { ch: 'よ', name: 'ヨウム' },
+            { ch: 'ら', name: 'ライオン' },
+            { ch: 'り', name: 'リス' },
+            { ch: 'る', name: 'ルリスズメダイ' },
+            { ch: 'れ', name: 'レッサーパンダ' },
+            { ch: 'ろ', name: 'ロバ' },
+            { ch: 'わ', name: 'ワニ' }
+        ];
+
+        // カラーパレット（選択肢ボタン用）
+        const BUTTON_COLORS = [
+            'bg-rose-400 hover:bg-rose-500 border-rose-600 text-white',
+            'bg-sky-400 hover:bg-sky-500 border-sky-600 text-white',
+            'bg-amber-400 hover:bg-amber-500 border-amber-600 text-white',
+            'bg-emerald-400 hover:bg-emerald-500 border-emerald-600 text-white'
+        ];
+
+        // --------------------------------------------------
+        // アプリケーション状態 & 統計情報
+        // --------------------------------------------------
+        let currentAnimal = null;
+        let score = 0;
+        let currentQuestionNum = 0;
+        const TOTAL_QUESTIONS = 10; // 総問題数
+        let walkDuration = 10000; // ミリ秒 (デフォルト10秒)
+        let startTime = null;
+        let questionStartTime = null; // 問題ごとの回答開始時間
+        let animationFrameId = null;
+        let isAnswered = false;
+        let tearInterval = null;
+        let showHintText = false; // ヒント表示フラグ (デフォルトOFF)
+
+        // セッション内の集計データ
+        let gameTimeRecords = []; // 現在のゲームでの正解までの所要秒数配列
+        let rankings = []; // ハイスコアランキング [{score, avgTime, totalTime, date}]
+        
+        // 動物ごとの成績オブジェクト { 'アザラシ': { correctCount: 0, manualMaster: false }, ... }
+        let animalStats = {};
+        ANIMAL_DATA.forEach(a => {
+            animalStats[a.name] = { correctCount: 0, manualMaster: false };
+        });
+
+        // --------------------------------------------------
+        // DOM要素
+        const elAnimalContainer = document.getElementById('animal-container');
+        const elAnimalAvatar = document.getElementById('animal-avatar');
+        const elChoicesGrid = document.getElementById('choices-grid');
+        const elHiraganaHint = document.getElementById('hiragana-hint');
+        const elBtnToggleHint = document.getElementById('btn-toggle-hint');
+        const elBtnBackToStart = document.getElementById('btn-back-to-start');
+        const elScore = document.getElementById('score');
+        const elQuestionNum = document.getElementById('question-num');
+        const elTotalQuestions = document.getElementById('total-questions');
+        const elSpeedSelect = document.getElementById('speed-select');
+        const elOverlay = document.getElementById('overlay');
+        const elOverlayIcon = document.getElementById('overlay-icon');
+        const elOverlayTitle = document.getElementById('overlay-title');
+        const elOverlayMsg = document.getElementById('overlay-msg');
+        const elBtnStart = document.getElementById('btn-start');
+        const elBtnStartRanking = document.getElementById('btn-start-ranking');
+        const elBtnStartZukan = document.getElementById('btn-start-zukan');
+        const elBtnSpeaker = document.getElementById('btn-speaker');
+        const elSpeechBubble = document.getElementById('speech-bubble');
+        const elSpeechText = document.getElementById('speech-text');
+        const elTearContainer = document.getElementById('tear-container');
+        const elStarContainer = document.getElementById('star-container');
+        const elCountdownSec = document.getElementById('countdown-sec');
+        const elTimerBar = document.getElementById('timer-bar');
+
+        // モーダル要素
+        const elRankingModal = document.getElementById('ranking-modal');
+        const elRankingList = document.getElementById('ranking-list');
+        const elBtnCloseRanking = document.getElementById('btn-close-ranking');
+        const elBtnRankingOk = document.getElementById('btn-ranking-ok');
+
+        const elZukanModal = document.getElementById('zukan-modal');
+        const elZukanGrid = document.getElementById('zukan-grid');
+        const elMasteredCount = document.getElementById('mastered-count');
+        const elBtnCloseZukan = document.getElementById('btn-close-zukan');
+        const elBtnZukanOk = document.getElementById('btn-zukan-ok');
+
+        // --------------------------------------------------
+        // Web Audio API (効果音の生成)
+        // --------------------------------------------------
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // 正解音（明るいピンポンファンファーレ）
+        function playSuccessSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.3, now + idx * 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.1 + 0.3);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + idx * 0.1);
+                osc.stop(now + idx * 0.1 + 0.3);
+            });
+        }
+
+        // 不正解音（ざんねん音）
+        function playFailSound() {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.4);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.4);
+        }
+
+        // --------------------------------------------------
+        // 音声合成 (Web Speech API)
+        // --------------------------------------------------
+        function speakText(text, rate = 0.9) {
+            if (!('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const uttr = new SpeechSynthesisUtterance(text);
+                uttr.lang = 'ja-JP';
+                uttr.rate = rate;
+                uttr.pitch = 1.2;
+                window.speechSynthesis.speak(uttr);
+            } catch (e) {
+                console.error("Speech error:", e);
+            }
+        }
+
+        // ヒントON/OFF切替ボタン
+        elBtnToggleHint.addEventListener('click', () => {
+            initAudio();
+            showHintText = !showHintText;
+            updateHintDisplay();
+        });
+
+        function updateHintDisplay() {
+            if (showHintText && currentAnimal) {
+                elHiraganaHint.textContent = currentAnimal.ch;
+                elBtnToggleHint.textContent = '💡 ヒント: ON';
+                elBtnToggleHint.className = 'bg-amber-400 text-amber-950 font-black text-xs px-2 py-1 rounded-full border border-amber-600 shadow active:scale-95 transition-transform';
+            } else {
+                elHiraganaHint.textContent = '？';
+                elBtnToggleHint.textContent = '💡 ヒント: OFF';
+                elBtnToggleHint.className = 'bg-amber-200 text-amber-800 font-bold text-xs px-2 py-1 rounded-full border border-amber-400 shadow active:scale-95 transition-transform';
+            }
+        }
+
+        // スタートにもどるボタン
+        elBtnBackToStart.addEventListener('click', () => {
+            initAudio();
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            isAnswered = true;
+            stopTears();
+            clearEffects();
+            hideSpeechBubble();
+
+            elOverlayIcon.textContent = '🦁';
+            elOverlayTitle.textContent = 'カタカナどうぶつはかせ';
+            elOverlayMsg.innerHTML = '画面の おくを あるく どうぶつの なまえを えらんでね！（ぜんぶで 10もん）';
+            elBtnStart.textContent = 'スタート！';
+            elOverlay.classList.remove('hidden');
+        });
+
+        elSpeedSelect.addEventListener('change', (e) => {
+            walkDuration = parseInt(e.target.value, 10);
+        });
+
+        elBtnSpeaker.addEventListener('click', () => {
+            initAudio();
+            if (currentAnimal) {
+                speakText(currentAnimal.name);
+            }
+        });
+
+        // スタートボタン
+        elBtnStart.addEventListener('click', () => {
+            initAudio();
+            score = 0;
+            currentQuestionNum = 0;
+            gameTimeRecords = []; // 回答所要時間の配列リセット
+            elScore.textContent = score;
+            elTotalQuestions.textContent = TOTAL_QUESTIONS;
+            elOverlay.classList.add('hidden');
+            nextQuestion();
+        });
+
+        // 次の問題準備
+        function nextQuestion() {
+            currentQuestionNum++;
+
+            // 10問終了したら結果画面を表示
+            if (currentQuestionNum > TOTAL_QUESTIONS) {
+                showFinalResults();
+                return;
+            }
+
+            elQuestionNum.textContent = currentQuestionNum;
+
+            isAnswered = false;
+            stopTears();
+            clearEffects();
+            hideSpeechBubble();
+
+            // ランダムに動物を選択
+            const randomIndex = Math.floor(Math.random() * ANIMAL_DATA.length);
+            currentAnimal = ANIMAL_DATA[randomIndex];
+
+            // UIの初期設定 (全身SVGの挿入)
+            elAnimalAvatar.innerHTML = ANIMAL_SVG_BUILDER[currentAnimal.name] || ANIMAL_SVG_BUILDER['イヌ'];
+            updateHintDisplay();
+
+            // 歩行スタイルのリセット
+            elAnimalAvatar.className = 'w-32 h-32 sm:w-40 sm:h-40 filter drop-shadow-md select-none tilt-walk';
+            elAnimalContainer.style.transform = 'translateX(0px)';
+
+            // タイマー表示のリセット
+            if (elTimerBar) elTimerBar.style.width = '100%';
+            if (elCountdownSec) elCountdownSec.textContent = Math.ceil(walkDuration / 1000);
+
+            // 4つの選択肢を生成
+            createChoiceButtons();
+
+            // 時間計測スタート
+            startTime = performance.now();
+            questionStartTime = performance.now();
+
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            animationFrameId = requestAnimationFrame(updateWalk);
+
+            speakText(`だい ${currentQuestionNum} もん！ ${currentAnimal.name}は どれかな？`);
+        }
+
+        // 4択の選択肢ボタンを作成
+        function createChoiceButtons() {
+            elChoicesGrid.innerHTML = '';
+
+            const dummyPool = ANIMAL_DATA.filter(a => a.name !== currentAnimal.name);
+            const shuffledDummies = dummyPool.sort(() => 0.5 - Math.random()).slice(0, 3);
+            const choices = [currentAnimal, ...shuffledDummies].sort(() => 0.5 - Math.random());
+
+            choices.forEach((item, index) => {
+                const btn = document.createElement('button');
+                btn.className = `btn-choice ${BUTTON_COLORS[index % BUTTON_COLORS.length]} font-black text-2xl sm:text-3xl py-4 sm:py-5 px-3 rounded-2xl shadow-lg border-b-4 active:border-b-0 w-full tracking-wider flex items-center justify-center`;
+                btn.textContent = item.name;
+                
+                btn.addEventListener('click', () => {
+                    initAudio();
+                    handleAnswer(item.name === currentAnimal.name, btn);
+                });
+
+                elChoicesGrid.appendChild(btn);
+            });
+        }
+
+        // 歩くフレームアニメーション
+        function updateWalk(currentTime) {
+            if (isAnswered) return;
+
+            const elapsed = currentTime - startTime;
+            const progress = Math.min(elapsed / walkDuration, 1.0);
+
+            const remainingMs = Math.max(0, walkDuration - elapsed);
+            const remainingSec = Math.ceil(remainingMs / 1000);
+            if (elCountdownSec) elCountdownSec.textContent = remainingSec;
+
+            if (elTimerBar) {
+                elTimerBar.style.width = ((1 - progress) * 100) + '%';
+            }
+
+            const parentWidth = elAnimalContainer.parentElement.clientWidth;
+            const animalWidth = elAnimalContainer.clientWidth || 120;
+            const maxX = Math.max(0, parentWidth - animalWidth);
+
+            const currentX = progress * maxX;
+            elAnimalContainer.style.transform = `translateX(${currentX}px)`;
+
+            if (progress < 1.0) {
+                animationFrameId = requestAnimationFrame(updateWalk);
+            } else {
+                handleAnswer(false, null, true);
+            }
+        }
+
+        // 回答処理
+        function handleAnswer(isCorrect, clickedBtn, isTimeOut = false) {
+            if (isAnswered) return;
+            isAnswered = true;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+            const answerTimeSec = (performance.now() - questionStartTime) / 1000;
+
+            const buttons = elChoicesGrid.querySelectorAll('button');
+            buttons.forEach(b => b.disabled = true);
+
+            if (isCorrect) {
+                // 正解の統計更新
+                score++;
+                elScore.textContent = score;
+                playSuccessSound();
+
+                gameTimeRecords.push(answerTimeSec); // 正解までの時間を記録
+
+                // 動物ごとの正答数更新
+                if (animalStats[currentAnimal.name]) {
+                    animalStats[currentAnimal.name].correctCount++;
+                }
+
+                elAnimalAvatar.className = 'w-32 h-32 sm:w-40 sm:h-40 filter drop-shadow-md select-none happy';
+                showSpeechBubble(`せいかい！✨`);
+                speakText(`せいかい！ ${currentAnimal.name}!`);
+
+                spawnStars();
+
+                if (clickedBtn) {
+                    clickedBtn.classList.add('ring-4', 'ring-yellow-300', 'scale-105');
+                }
+
+                setTimeout(() => {
+                    nextQuestion();
+                }, 3200);
+
+            } else {
+                playFailSound();
+
+                elAnimalAvatar.className = 'w-32 h-32 sm:w-40 sm:h-40 filter drop-shadow-md select-none crying';
+                startTears();
+
+                if (isTimeOut) {
+                    showSpeechBubble(`じかんぎれ〜！ こたえは ${currentAnimal.name} でした 💦`);
+                    speakText(`ざんねん！じかんぎれ。せいかいは ${currentAnimal.name} でした`);
+                } else {
+                    showSpeechBubble(`おしい！ こたえは ${currentAnimal.name} だよ 😭`);
+                    speakText(`ざんねん！せいかいは ${currentAnimal.name} でした`);
+                }
+
+                buttons.forEach(b => {
+                    if (b.textContent === currentAnimal.name) {
+                        b.classList.add('ring-4', 'ring-emerald-400', 'animate-bounce');
+                    }
+                });
+
+                setTimeout(() => {
+                    nextQuestion();
+                }, 3800);
+            }
+        }
+
+        // 10問終了後のリザルト表示
+        function showFinalResults() {
+            // 平均回答タイム計算（正解した問題の平均）
+            let totalTime = gameTimeRecords.reduce((a, b) => a + b, 0);
+            let avgTime = gameTimeRecords.length > 0 ? (totalTime / gameTimeRecords.length) : 0;
+
+            // ランキングに記録を追加
+            rankings.push({
+                score: score,
+                avgTime: avgTime,
+                totalTime: totalTime,
+                date: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })
+            });
+
+            // ランキングをスコア順（同点なら平均速度の速い順）にソート
+            rankings.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                return a.avgTime - b.avgTime;
+            });
+
+            elOverlayIcon.textContent = score >= 8 ? '🎉' : (score >= 5 ? '⭐' : '👍');
+            elOverlayTitle.textContent = 'けっか はっぴょう！';
+            
+            let speedText = score > 0 ? `<br><span class="text-sm font-bold text-sky-700">⚡ せいかいスピード: 平均 <strong class="text-base text-rose-500">${avgTime.toFixed(1)}秒</strong></span>` : '';
+
+            elOverlayMsg.innerHTML = `<span class="text-base sm:text-lg">ぜんぶで <strong class="text-2xl text-orange-500">${TOTAL_QUESTIONS}</strong> もんちゅう<br><strong class="text-3xl text-emerald-600">${score}</strong> もん せいかいしたよ！</span>${speedText}`;
+            
+            elBtnStart.textContent = 'もういちど あそぶ！';
+            elOverlay.classList.remove('hidden');
+
+            speakText(`おしまい！ ぜんぶで ${TOTAL_QUESTIONS} もんちゅう ${score} もん せいかいしたよ！`);
+        }
+
+        // --------------------------------------------------
+        // ランキングモーダル処理
+        // --------------------------------------------------
+        function renderRanking() {
+            elRankingList.innerHTML = '';
+            if (rankings.length === 0) {
+                elRankingList.innerHTML = `<p class="text-center text-gray-500 font-bold py-6">まだ きろくが ないよ！<br>ゲームを あそんでね！</p>`;
+                return;
+            }
+
+            rankings.slice(0, 10).forEach((item, index) => {
+                const medal = index === 0 ? '🥇' : (index === 1 ? '🥈' : (index === 2 ? '🥉' : `${index + 1}.`));
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl flex justify-between items-center ${index === 0 ? 'bg-amber-100 border-2 border-amber-300' : 'bg-slate-50 border border-slate-200'}`;
+                
+                card.innerHTML = `
+                    <div class="flex items-center space-x-2">
+                        <span class="text-lg font-black w-7 text-center">${medal}</span>
+                        <div>
+                            <span class="font-black text-amber-800 text-sm sm:text-base">${item.score} / ${TOTAL_QUESTIONS} もん せいかい</span>
+                            <span class="text-[10px] text-gray-400 block">${item.date}</span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs text-rose-500 font-black">へいきん ${item.avgTime.toFixed(1)}秒</span>
+                    </div>
+                `;
+                elRankingList.appendChild(card);
+            });
+        }
+
+        // スタート画面からのランキング・ずかんオープン
+        elBtnStartRanking.addEventListener('click', () => {
+            initAudio();
+            renderRanking();
+            elRankingModal.classList.remove('hidden');
+        });
+
+        elBtnStartZukan.addEventListener('click', () => {
+            initAudio();
+            renderZukan();
+            elZukanModal.classList.remove('hidden');
+        });
+
+        elBtnCloseRanking.addEventListener('click', () => elRankingModal.classList.add('hidden'));
+        elBtnRankingOk.addEventListener('click', () => elRankingModal.classList.add('hidden'));
+
+        // --------------------------------------------------
+        // マスターずかん モーダル処理
+        // --------------------------------------------------
+        function renderZukan() {
+            elZukanGrid.innerHTML = '';
+            let totalMastered = 0;
+
+            ANIMAL_DATA.forEach(item => {
+                const stats = animalStats[item.name] || { correctCount: 0, manualMaster: false };
+                const isMastered = stats.correctCount >= 3 || stats.manualMaster;
+                if (isMastered) totalMastered++;
+
+                const card = document.createElement('div');
+                card.className = `p-2 rounded-2xl border-2 flex flex-col items-center justify-between relative transition-all ${isMastered ? 'bg-rose-50/90 border-rose-300 shadow-sm' : 'bg-slate-50 border-slate-200 opacity-80'}`;
+
+                card.innerHTML = `
+                    <!-- 手動/自動マスター切替ハートボタン -->
+                    <button class="btn-toggle-heart absolute top-1.5 right-1.5 text-base sm:text-lg focus:outline-none" title="マスターにする">
+                        ${isMastered ? '💖' : '🤍'}
+                    </button>
+
+                    <!-- 動物ミニプレビュー -->
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 my-1 pointer-events-none">
+                        ${ANIMAL_SVG_BUILDER[item.name] || ''}
+                    </div>
+
+                    <!-- 名前＆頭文字 -->
+                    <div class="text-center w-full">
+                        <span class="bg-amber-200 text-amber-900 text-[10px] font-black px-1.5 py-0.5 rounded-full">${item.ch}</span>
+                        <p class="font-black text-xs sm:text-sm text-gray-800 truncate mt-0.5">${item.name}</p>
+                    </div>
+
+                    <!-- せいかい回数＆発音ボタン -->
+                    <div class="mt-1 flex items-center justify-between w-full pt-1 border-t border-gray-200/60">
+                        <span class="text-[10px] font-bold text-sky-700">せいかい: <strong class="text-xs text-orange-500 font-black">${stats.correctCount}</strong>かい</span>
+                        <button class="btn-zukan-speak bg-amber-400 hover:bg-amber-500 text-white rounded-full p-1 text-xs shadow active:scale-95" title="なまえをきく">
+                            🔊
+                        </button>
+                    </div>
+                `;
+
+                // ハートタップでマスターを手動切替
+                const btnHeart = card.querySelector('.btn-toggle-heart');
+                btnHeart.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    stats.manualMaster = !stats.manualMaster;
+                    renderZukan();
+                });
+
+                // 音声読み上げボタン
+                const btnSpeak = card.querySelector('.btn-zukan-speak');
+                btnSpeak.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    initAudio();
+                    speakText(item.name);
+                });
+
+                elZukanGrid.appendChild(card);
+            });
+
+            elMasteredCount.textContent = totalMastered;
+        }
+
+        elBtnCloseZukan.addEventListener('click', () => elZukanModal.classList.add('hidden'));
+        elBtnZukanOk.addEventListener('click', () => elZukanModal.classList.add('hidden'));
+
+        // --------------------------------------------------
+        // 視覚演出（涙・星・吹き出し）
+        // --------------------------------------------------
+        function startTears() {
+            stopTears();
+            tearInterval = setInterval(() => {
+                const tearLeft = document.createElement('div');
+                tearLeft.className = 'tear';
+                tearLeft.textContent = '💧';
+                tearLeft.style.left = '60px';
+                tearLeft.style.top = '15px';
+
+                const tearRight = document.createElement('div');
+                tearRight.className = 'tear';
+                tearRight.textContent = '💧';
+                tearRight.style.left = '85px';
+                tearRight.style.top = '15px';
+
+                elTearContainer.appendChild(tearLeft);
+                elTearContainer.appendChild(tearRight);
+
+                setTimeout(() => {
+                    tearLeft.remove();
+                    tearRight.remove();
+                }, 800);
+            }, 300);
+        }
+
+        function stopTears() {
+            if (tearInterval) clearInterval(tearInterval);
+            elTearContainer.innerHTML = '';
+        }
+
+        function spawnStars() {
+            const icons = ['⭐', '🌟', '💖', '✨', '🎉'];
+            for (let i = 0; i < 12; i++) {
+                const star = document.createElement('div');
+                star.className = 'star-effect';
+                star.textContent = icons[Math.floor(Math.random() * icons.length)];
+                
+                const angle = Math.random() * Math.PI * 2;
+                const distance = 60 + Math.random() * 80;
+                const tx = Math.cos(angle) * distance + 'px';
+                const ty = Math.sin(angle) * distance - 40 + 'px';
+
+                star.style.setProperty('--tx', tx);
+                star.style.setProperty('--ty', ty);
+                star.style.left = '20px';
+                star.style.top = '10px';
+
+                elStarContainer.appendChild(star);
+
+                setTimeout(() => star.remove(), 800);
+            }
+        }
+
+        function clearEffects() {
+            elStarContainer.innerHTML = '';
+        }
+
+        function showSpeechBubble(text) {
+            elSpeechText.textContent = text;
+            elSpeechBubble.classList.remove('hidden');
+        }
+
+        function hideSpeechBubble() {
+            elSpeechBubble.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
