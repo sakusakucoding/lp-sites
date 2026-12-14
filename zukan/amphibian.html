@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=2fd40cdb-d5b0-47a1-a631-e25697c51f24
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ワクワク！両生類＆水生生物 釣り名人 Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: #031329;
+        }
+
+        /* 画像風のポップなヘキサゴン/バッジ風グラデーション枠 */
+        .arcade-timer-badge {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 3px solid;
+            border-image: linear-gradient(to right, #f59e0b, #ef4444, #3b82f6, #10b981) 1;
+            clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+        }
+
+        /* 参考画像風のサイド操作タグ */
+        .arcade-tag {
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border: 2px solid #38bdf8;
+            clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+        }
+
+        @keyframes pulse-fast {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+        .animate-pulse-fast {
+            animation: pulse-fast 0.25s infinite;
+        }
+
+        @keyframes float-slow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-6px) rotate(1deg); }
+        }
+        .animate-float {
+            animation: float-slow 3s ease-in-out infinite;
+        }
+
+        @keyframes shine {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .shine-effect {
+            background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0) 100%);
+            background-size: 200% 100%;
+            animation: shine 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="text-white min-h-screen flex flex-col items-center justify-between overflow-hidden select-none">
+
+    <!-- ヘッダー / ステータスバー -->
+    <header class="w-full max-w-3xl bg-slate-900/90 border-b border-cyan-500/30 px-3 py-2 flex items-center justify-between z-10 shadow-2xl backdrop-blur">
+        
+        <!-- ゴールド★タイマー (1分設定) -->
+        <div class="flex items-center space-x-2">
+            <div class="relative px-5 py-1.5 flex items-center justify-center gap-2 bg-slate-900 border-2 border-amber-400 rounded-xl shadow-[0_0_15px_rgba(245,158,11,0.3)]">
+                <span class="text-amber-400 text-sm animate-pulse">★</span>
+                <span id="timer-display" class="text-2xl font-black text-amber-300 tracking-wider font-mono">01:00</span>
+                <span class="text-amber-400 text-sm animate-pulse">★</span>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1 shadow-inner">
+                <span class="text-[9px] text-slate-400 block font-bold tracking-wider uppercase">Score</span>
+                <span id="score-display" class="text-lg font-black text-cyan-300">0</span>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-2">
+            <div id="combo-container" class="hidden bg-gradient-to-r from-orange-500 to-amber-500 text-white font-black px-2.5 py-1 rounded-full text-xs animate-bounce shadow-lg">
+                <span id="combo-count">0</span> COMBO!
+            </div>
+            <button id="book-btn" class="bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 shadow-md border border-cyan-400/30 transition active:scale-95">
+                📖 図鑑
+            </button>
+            <button id="sound-btn" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 rounded-xl text-sm border border-slate-700">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- メインCanvasエリア -->
+    <main class="relative w-full max-w-3xl flex-1 flex flex-col justify-center items-center overflow-hidden">
+        <canvas id="game-canvas" class="w-full h-full cursor-pointer block"></canvas>
+
+        <!-- 操作案内タグ -->
+        <div class="absolute top-3 left-3 arcade-tag px-3 py-1 text-[11px] font-extrabold text-cyan-300 pointer-events-none opacity-90 shadow-lg flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+            <span>キャスト: 水面をタップ</span>
+        </div>
+
+        <!-- アクションメッセージ/ガイド表示 -->
+        <div id="guide-overlay" class="absolute bottom-5 left-1/2 transform -translate-x-1/2 bg-slate-900/90 border border-cyan-400/50 text-cyan-200 px-6 py-2 rounded-full text-xs sm:text-sm font-bold shadow-2xl backdrop-blur text-center pointer-events-none transition-all duration-300">
+            泳いでいる魚影の近くをタップして仕掛けを投げよう！
+        </div>
+
+        <!-- HITダイナミックエフェクト -->
+        <div id="hit-banner" class="absolute top-1/3 left-1/2 transform -translate-x-1/2 -translate-y-1/2 hidden pointer-events-none flex flex-col items-center z-20">
+            <span class="text-6xl sm:text-7xl font-black text-red-500 tracking-wider drop-shadow-[0_5px_12px_rgba(0,0,0,0.9)] animate-pulse-fast">
+                HIT!!
+            </span>
+            <span class="text-yellow-300 text-sm font-extrabold bg-slate-900/90 border border-yellow-400/60 px-4 py-1.5 rounded-full mt-2 animate-bounce shadow-2xl">
+                今すぐタップして引き上げろ！
+            </span>
+        </div>
+    </main>
+
+    <!-- スタートモーダル -->
+    <div id="start-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-cyan-500/50 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl flex flex-col items-center">
+            <div class="w-20 h-20 mb-3 animate-float flex items-center justify-center bg-cyan-950/80 rounded-2xl border border-cyan-400/40 p-2 shadow-inner">
+                <svg viewBox="0 0 100 100" class="w-16 h-16 fill-current text-cyan-300">
+                    <path d="M15,50 Q40,20 80,50 Q40,80 15,50 Z M80,50 L95,35 L90,50 L95,65 Z M32,42 A4,4 0 1,0 32,43 Z" />
+                </svg>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-teal-200 to-emerald-300 mb-2">
+                ワクワク！両生類＆水生生物<br>釣り名人 Pro
+            </h1>
+            <p class="text-slate-300 text-xs sm:text-sm mb-5 leading-relaxed">
+                広大な水面を優雅に泳ぐ<span class="text-cyan-300 font-bold">「魚影」</span>を狙ってキャスト！<br>
+                ウーパールーパー、オオサンショウウオ、超激レアのシーラカンスまで図鑑コンプリートを目指そう！
+            </p>
+
+            <div class="bg-slate-950/80 rounded-2xl p-4 w-full text-left text-xs text-slate-300 space-y-2 mb-6 border border-slate-800">
+                <p class="font-bold text-cyan-400 text-sm border-b border-slate-800 pb-1">💡 遊び方＆成功確率ルール</p>
+                <p>1. 泳ぐ<span class="text-yellow-300 font-bold">魚影の近くをタップ</span>してキャスト！</p>
+                <p>2. 魚影が近づきウキが沈んで<span class="text-red-400 font-bold">「HIT!!」</span>したら即タップ！</p>
+                <p>3. レア度ごとの釣り上げ成功確率：</p>
+                <div class="grid grid-cols-2 gap-1 text-[11px] text-slate-400 pt-1 pl-2">
+                    <span>★1: <strong class="text-emerald-400">100%</strong> 成功</span>
+                    <span>★2: <strong class="text-teal-400">90%</strong> 成功</span>
+                    <span>★3: <strong class="text-cyan-400">80%</strong> 成功</span>
+                    <span>★4: <strong class="text-purple-400">70%</strong> 成功</span>
+                    <span class="col-span-2">★5: <strong class="text-yellow-400">50%</strong> 成功 (大物注意!)</span>
+                </div>
+            </div>
+
+            <button id="start-btn" class="w-full bg-gradient-to-r from-cyan-500 via-teal-400 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-slate-950 font-black text-lg py-3.5 rounded-2xl shadow-lg transform transition active:scale-95">
+                ゲームスタート！(制限時間1分)
+            </button>
+        </div>
+    </div>
+
+    <!-- 釣獲結果ポップアップモーダル -->
+    <div id="catch-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 border-2 border-yellow-400/70 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl transform transition-all duration-300 scale-90 opacity-0 relative overflow-hidden" id="catch-card">
+            <div class="absolute inset-0 shine-effect pointer-events-none"></div>
+
+            <div id="catch-stars" class="text-yellow-400 text-lg font-black tracking-widest mb-1">
+                ★★★★★
+            </div>
+            <span id="catch-rarity" class="inline-block px-3 py-0.5 rounded-full text-[11px] font-black mb-3 bg-yellow-400 text-slate-950 shadow">
+                LEGENDARY
+            </span>
+
+            <!-- 生物SVGグラフィックコンテナ -->
+            <div class="w-32 h-32 mx-auto my-2 bg-slate-950/90 rounded-2xl border border-slate-700/80 flex items-center justify-center p-3 shadow-inner relative">
+                <div id="catch-svg-container" class="w-full h-full flex items-center justify-center"></div>
+            </div>
+
+            <h2 id="catch-name" class="text-2xl font-black text-white mb-0.5">
+                ウミガメ
+            </h2>
+            <p id="catch-category" class="text-xs text-cyan-400 font-bold mb-3">
+                【爬虫類】
+            </p>
+
+            <div class="bg-slate-950/80 rounded-xl p-3 my-3 grid grid-cols-2 gap-2 border border-slate-800 text-xs">
+                <div>
+                    <span class="text-slate-400 block text-[10px]">サイズ</span>
+                    <span id="catch-size" class="text-base font-black text-yellow-300">120 cm</span>
+                </div>
+                <div>
+                    <span class="text-slate-400 block text-[10px]">獲得ポイント</span>
+                    <span id="catch-score" class="text-base font-black text-cyan-300">+1200</span>
+                </div>
+            </div>
+
+            <p id="catch-desc" class="text-xs text-slate-300 mb-5 leading-relaxed bg-slate-800/40 p-2.5 rounded-xl border border-slate-700/40 text-left">
+                説明文
+            </p>
+
+            <button id="catch-close-btn" class="w-full bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-slate-950 font-black py-3 rounded-xl text-base shadow-lg transition active:scale-95">
+                次を釣る！
+            </button>
+        </div>
+    </div>
+
+    <!-- 図鑑モーダル -->
+    <div id="book-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex flex-col items-center justify-between p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-cyan-500/40 rounded-3xl flex flex-col h-full max-h-[85vh] shadow-2xl overflow-hidden">
+            <div class="bg-slate-800 px-5 py-3.5 border-b border-slate-700 flex justify-between items-center">
+                <h2 class="text-base font-black text-cyan-300 flex items-center gap-2">
+                    📖 水生生物＆両生類図鑑
+                </h2>
+                <span id="book-completion" class="text-xs font-bold bg-cyan-950 text-cyan-300 px-3 py-1 rounded-full border border-cyan-800">
+                    コンプリート: 0%
+                </span>
+            </div>
+            <div id="book-list" class="flex-1 overflow-y-auto p-4 grid grid-cols-1 gap-3">
+                <!-- JavaScriptで自動生成される図鑑カード -->
+            </div>
+            <div class="p-3 bg-slate-800 border-t border-slate-700">
+                <button id="book-close-btn" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-2.5 rounded-xl text-xs">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- タイムアップ / リザルトモーダル -->
+    <div id="result-modal" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-cyan-400/80 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl">
+            <h2 class="text-3xl font-black text-yellow-400 mb-1">TIME UP!</h2>
+            <p class="text-xs text-slate-400 mb-4">1分間の釣りが終了しました！</p>
+
+            <div class="bg-slate-950 rounded-2xl p-4 border border-slate-800 mb-4 shadow-inner">
+                <span class="text-xs text-slate-400 block font-bold mb-1">最終スコア</span>
+                <span id="final-score" class="text-4xl font-black text-cyan-300">0</span>
+                <div class="mt-3 pt-3 border-t border-slate-800 grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                        <span class="text-slate-400 block">釣った総数</span>
+                        <span id="final-count" class="text-base font-bold text-white">0 匹</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block">最高レア度</span>
+                        <span id="final-max-rarity" class="text-base font-bold text-yellow-300">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-800/80 rounded-2xl p-3 mb-6 border border-slate-700 text-left">
+                <span class="text-xs font-bold text-cyan-400 block mb-1">🏆 称号</span>
+                <span id="final-rank" class="text-base font-black text-yellow-300 block">駆け出し釣り人</span>
+            </div>
+
+            <button id="restart-btn" class="w-full bg-gradient-to-r from-cyan-500 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-slate-950 font-black text-lg py-3.5 rounded-2xl shadow-lg transition active:scale-95">
+                もう一度遊ぶ！
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Web Audio API 効果音クラス ---
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playCast() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(450, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(130, this.ctx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.2);
+            }
+            playSplash() {
+                if (this.muted || !this.ctx) return;
+                const bufferSize = this.ctx.sampleRate * 0.15;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(900, this.ctx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + 0.15);
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            }
+            playHit() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(260, this.ctx.currentTime);
+                osc.frequency.setValueAtTime(750, this.ctx.currentTime + 0.06);
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            }
+            playCatch() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.25, now + idx * 0.08);
+                    gain.gain.linearRampToValueAtTime(0.01, now + idx * 0.08 + 0.2);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.25);
+                });
+            }
+            playEscape() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(70, this.ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            }
+        }
+
+        const sound = new SoundFX();
+
+        // --- ターゲット生物データベース ---
+        const CREATURE_DATABASE = [
+            {
+                id: 'frog',
+                name: 'トノサマガエル',
+                category: '両生類',
+                stars: 1,
+                successRate: 1.0,
+                score: 100,
+                shadowSize: 14,
+                sizeMin: 6, sizeMax: 12,
+                desc: '田んぼや池でおなじみの元気なカエル。陸と水辺を行き来する。',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M30,60 Q20,30 50,25 Q80,30 70,60 Q50,80 30,60 Z" fill="#22c55e"/><circle cx="35" cy="30" r="8" fill="#15803d"/><circle cx="65" cy="30" r="8" fill="#15803d"/><circle cx="35" cy="30" r="3" fill="#fff"/><circle cx="65" cy="30" r="3" fill="#fff"/><path d="M25,65 Q15,80 30,85 M75,65 Q85,80 70,85" stroke="#15803d" stroke-width="5" fill="none"/></svg>`
+            },
+            {
+                id: 'newt',
+                name: 'アカハライモリ',
+                category: '両生類',
+                stars: 1,
+                successRate: 1.0,
+                score: 120,
+                shadowSize: 12,
+                sizeMin: 8, sizeMax: 14,
+                desc: 'お腹が真っ赤な両生類。再生能力が非常に高く可愛らしい。',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50,15 Q58,35 54,60 Q50,85 45,95 Q42,85 46,60 Q42,35 50,15 Z" fill="#334155"/><path d="M48,35 Q50,55 48,75" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/><circle cx="46" cy="22" r="2" fill="#ef4444"/><circle cx="54" cy="22" r="2" fill="#ef4444"/></svg>`
+            },
+            {
+                id: 'sweetfish',
+                name: 'アユ',
+                category: '魚類',
+                stars: 1,
+                successRate: 1.0,
+                score: 150,
+                shadowSize: 18,
+                sizeMin: 12, sizeMax: 25,
+                desc: '清流の女王。コケを食べて育ち、スイカのような爽やかな香りがする。',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M15,50 Q40,25 75,50 Q40,75 15,50 Z" fill="#ca8a04"/><path d="M75,50 L90,35 L85,50 L90,65 Z" fill="#ca8a04"/><circle cx="30" cy="42" r="3" fill="#fff"/><circle cx="30" cy="42" r="1.5" fill="#000"/><circle cx="45" cy="48" r="4" fill="#fef08a"/></svg>`
+            },
+            {
+                id: 'tadpole',
+                name: 'ジャンボオタマジャクシ',
+                category: '両生類',
+                stars: 2,
+                successRate: 0.9,
+                score: 220,
+                shadowSize: 16,
+                sizeMin: 10, sizeMax: 17,
+                desc: 'ウシガエルなどの大きなオタマジャクシ。丸い体と長い尾を持つ。',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="38" cy="50" r="22" fill="#0284c7"/><path d="M55,50 Q75,35 90,50 Q75,65 55,50 Z" fill="#38bdf8"/><circle cx="28" cy="44" r="3" fill="#fff"/></svg>`
+            },
+            {
+                id: 'catfish',
+                name: 'ナマズ',
+                category: '魚類',
+                stars: 2,
+                successRate: 0.9,
+                score: 350,
+                shadowSize: 26,
+                sizeMin: 35, sizeMax: 70,
+                desc: '大きな口と立派な髭が自慢の夜行性淡水魚。',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M15,50 Q40,20 80,50 Q40,80 15,50 Z" fill="#334155"/><path d="M22,54 Q10,50 5,60 M22,56 Q10,65 8,72" stroke="#94a3b8" stroke-width="3" fill="none"/><circle cx="28" cy="40" r="3" fill="#fff"/></svg>`
+            },
+            {
+                id: 'axolotl',
+                name: 'メキシコサラマンダー',
+                category: '両生類',
+                stars: 3,
+                successRate: 0.8,
+                score: 700,
+                shadowSize: 20,
+                sizeMin: 15, sizeMax: 28,
+                desc: 'ウーパールーパーの名で親しまれる。フサフサのエラと愛くるしい顔が人気。',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M25,50 Q45,30 80,50 Q45,70 25,50 Z" fill="#f472b6"/><circle cx="35" cy="50" r="14" fill="#fbcfe8"/><path d="M28,38 Q20,25 35,32 M24,48 Q10,45 22,52 M28,62 Q20,75 35,68" stroke="#ec4899" stroke-width="4" fill="none"/><circle cx="38" cy="46" r="2.5" fill="#000"/><circle cx="38" cy="54" r="2.5" fill="#000"/></svg>`
+            },
+            {
+                id: 'eel',
+                name: 'ニホンウナギ',
+                category: '魚類',
+                stars: 3,
+                successRate: 0.8,
+                score: 750,
+                shadowSize: 28,
+                sizeMin: 45, sizeMax: 90,
+                desc: '細長くヌルヌルとした体を持つ高級魚。川や湖、海を行き来する。',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M10,50 Q30,30 50,50 T90,50" stroke="#1e293b" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="16" cy="46" r="2" fill="#fff"/></svg>`
+            },
+            {
+                id: 'sea_turtle',
+                name: 'ウミガメ',
+                category: '爬虫類',
+                stars: 4,
+                successRate: 0.7,
+                score: 1400,
+                shadowSize: 36,
+                sizeMin: 70, sizeMax: 130,
+                desc: '広い海を優雅に泳ぐ大きなカメ。力強いひれで優雅に泳ぐ。',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><ellipse cx="50" cy="50" rx="26" ry="20" fill="#047857"/><circle cx="22" cy="50" r="8" fill="#10b981"/><path d="M40,32 Q25,10 55,25 M40,68 Q25,90 55,75 M65,34 L80,22 M65,66 L80,78" stroke="#10b981" stroke-width="6" stroke-linecap="round" fill="none"/></svg>`
+            },
+            {
+                id: 'giant_salamander',
+                name: 'オオサンショウウオ',
+                category: '両生類',
+                stars: 4,
+                successRate: 0.7,
+                score: 1600,
+                shadowSize: 38,
+                sizeMin: 60, sizeMax: 150,
+                desc: '世界最大級の両生類。「生きた化石」と呼ばれ特別天然記念物に指定されている。',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M15,50 Q45,25 85,50 Q45,75 15,50 Z" fill="#78350f"/><circle cx="28" cy="50" r="12" fill="#92400e"/><circle cx="25" cy="45" r="2" fill="#000"/><circle cx="25" cy="55" r="2" fill="#000"/><path d="M35,32 L25,20 M35,68 L25,80 M65,34 L75,22 M65,66 L75,78" stroke="#78350f" stroke-width="5" stroke-linecap="round"/></svg>`
+            },
+            {
+                id: 'coelacanth',
+                name: 'シーラカンス',
+                category: '古代魚',
+                stars: 5,
+                successRate: 0.5,
+                score: 4000,
+                shadowSize: 46,
+                sizeMin: 120, sizeMax: 200,
+                desc: '数億年前から姿を変えずに生き続ける深海の超幻級古代魚！',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M10,50 Q40,15 80,50 Q40,85 10,50 Z" fill="#1e1b4b"/><path d="M80,50 L95,30 L90,50 L95,70 Z" fill="#312e81"/><circle cx="25" cy="42" r="4" fill="#fbbf24"/><circle cx="25" cy="42" r="2" fill="#000"/><path d="M40,30 L35,15 M55,28 L50,12 M40,70 L35,85 M55,72 L50,88" stroke="#312e81" stroke-width="4"/></svg>`
+            }
+        ];
+
+        // --- ステート制御 ---
+        const GAME_STATES = {
+            START: 'START',
+            READY: 'READY',
+            CASTING: 'CASTING',
+            FISH_NIBBLE: 'NIBBLE',
+            FISH_HIT: 'HIT',
+            RESULT_CATCH: 'CATCH',
+            GAME_OVER: 'OVER'
+        };
+
+        let state = GAME_STATES.START;
+        let score = 0;
+        let combo = 0;
+        let caughtCount = 0;
+        let timeLeft = 60; // 制限時間 1分（60秒）
+        let timerInterval = null;
+        let caughtHistory = {};
+
+        // 泳動する魚影オブジェクト群
+        let ambientFishList = [];
+
+        // 参考画像風のカラフルな3Dブロック群
+        let stageBlocks = [];
+
+        // 釣りパラメータ
+        let floatPos = { x: 0, y: 0 };
+        let activeTargetFish = null;
+        let hitTimer = null;
+        let nibbleTimer = null;
+        let hitWindowTimeout = null;
+
+        // 波紋エフェクト
+        let ripples = [];
+
+        // Canvas
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            initStageBlocks(); // ブロック位置の再初期化
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- 水面の立体コンテナ・ブロック配置 ---
+        function initStageBlocks() {
+            if (!canvas.width) return;
+            stageBlocks = [
+                { x: canvas.width * 0.12, y: canvas.height * 0.18, w: 40, h: 80, color: '#10b981', sideColor: '#047857' }, // 緑
+                { x: canvas.width * 0.82, y: canvas.height * 0.15, w: 50, h: 70, color: '#ef4444', sideColor: '#b91c1c' }, // 赤
+                { x: canvas.width * 0.22, y: canvas.height * 0.30, w: 60, h: 45, color: '#0284c7', sideColor: '#0369a1' }, // 青
+                { x: canvas.width * 0.70, y: canvas.height * 0.32, w: 55, h: 55, color: '#a855f7', sideColor: '#7e22ce' }, // 紫
+                { x: canvas.width * 0.18, y: canvas.height * 0.75, w: 85, h: 40, color: '#f97316', sideColor: '#c2410c' }, // オレンジ
+                { x: canvas.width * 0.80, y: canvas.height * 0.80, w: 45, h: 45, color: '#22c55e', sideColor: '#15803d' }, // 緑スクエア
+                { x: canvas.width * 0.50, y: canvas.height * 0.88, w: 70, h: 35, color: '#eab308', sideColor: '#ca8a04' }  // 黄色
+            ];
+        }
+
+        // --- 泳動するリアル魚影クラス ---
+        class AmbientFish {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.creature = getRandomCreatureByRarity();
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 1.1;
+                this.vy = (Math.random() - 0.5) * 0.8;
+                this.angle = Math.atan2(this.vy, this.vx);
+                this.size = this.creature.shadowSize;
+                this.swimPhase = Math.random() * Math.PI * 2;
+                this.isAttracted = false;
+
+                // 水深パラメータ (0.3=深くてぼんやり, 1.0=浅くてくっきり)
+                this.depth = 0.4 + Math.random() * 0.6;
+            }
+            update(dt) {
+                if (this.isAttracted) return;
+
+                this.swimPhase += dt * (3 + this.depth * 3);
+                this.x += this.vx * (0.6 + this.depth * 0.5);
+                this.y += this.vy * (0.6 + this.depth * 0.5);
+
+                // 端で反転
+                if (this.x < 20 || this.x > canvas.width - 20) this.vx *= -1;
+                if (this.y < 20 || this.y > canvas.height - 20) this.vy *= -1;
+
+                if (Math.random() < 0.01) {
+                    this.vx = (Math.random() - 0.5) * 1.1;
+                    this.vy = (Math.random() - 0.5) * 0.8;
+                }
+                this.angle = Math.atan2(this.vy, this.vx);
+            }
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                // 尾びれのリアルなしなり運動
+                const tailWiggle = Math.sin(this.swimPhase) * 5 * this.depth;
+
+                // 水深に応じた透過度と影のぼかし
+                ctx.fillStyle = `rgba(3, 16, 38, ${0.4 + this.depth * 0.45})`;
+
+                const currentSize = this.size * (0.7 + this.depth * 0.3);
+
+                ctx.beginPath();
+                // 頭〜胴体
+                ctx.ellipse(0, 0, currentSize, currentSize * 0.42, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 尾びれ
+                ctx.beginPath();
+                ctx.moveTo(-currentSize * 0.8, 0);
+                ctx.lineTo(-currentSize * 1.5, -currentSize * 0.45 + tailWiggle);
+                ctx.lineTo(-currentSize * 1.5, currentSize * 0.45 + tailWiggle);
+                ctx.closePath();
+                ctx.fill();
+
+                // 胸びれ
+                ctx.beginPath();
+                ctx.ellipse(-currentSize * 0.2, -currentSize * 0.35, currentSize * 0.4, currentSize * 0.15, Math.PI / 4, 0, Math.PI * 2);
+                ctx.ellipse(-currentSize * 0.2, currentSize * 0.35, currentSize * 0.4, currentSize * 0.15, -Math.PI / 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function initAmbientFish(count = 10) {
+            ambientFishList = [];
+            for (let i = 0; i < count; i++) {
+                ambientFishList.push(new AmbientFish());
+            }
+        }
+
+        // --- タイマー ---
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (state !== GAME_STATES.START && state !== GAME_STATES.GAME_OVER) {
+                    timeLeft--;
+                    updateTimerUI();
+                    if (timeLeft <= 0) endGame();
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            const mins = Math.floor(timeLeft / 60);
+            const secs = timeLeft % 60;
+            document.getElementById('timer-display').innerText = 
+                `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // --- メイン描画・アップデート ---
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = (now - lastTime) / 1000;
+            lastTime = now;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update(dt) {
+            ambientFishList.forEach(fish => fish.update(dt));
+
+            for (let i = ripples.length - 1; i >= 0; i--) {
+                const r = ripples[i];
+                r.radius += r.speed * dt;
+                r.alpha -= r.fade * dt;
+                if (r.alpha <= 0) ripples.splice(i, 1);
+            }
+
+            if (state === GAME_STATES.CASTING || state === GAME_STATES.FISH_NIBBLE || state === GAME_STATES.FISH_HIT) {
+                floatPos.wave = (floatPos.wave || 0) + dt * 4;
+            }
+
+            if (activeTargetFish && activeTargetFish.isAttracted) {
+                const dx = floatPos.x - activeTargetFish.x;
+                const dy = floatPos.y - activeTargetFish.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist > 6) {
+                    activeTargetFish.x += (dx / dist) * dt * 55;
+                    activeTargetFish.y += (dy / dist) * dt * 55;
+                    activeTargetFish.angle = Math.atan2(dy, dx);
+                    activeTargetFish.swimPhase += dt * 9;
+                }
+            }
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 水面グラデーション
+            const waterGrad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            waterGrad.addColorStop(0, '#0284c7');
+            waterGrad.addColorStop(0.5, '#0369a1');
+            waterGrad.addColorStop(1, '#073259');
+            ctx.fillStyle = waterGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 水面の揺らめく光
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+            const t = Date.now() * 0.001;
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                ctx.arc(
+                    (Math.sin(t + i * 1.3) * 0.4 + 0.5) * canvas.width,
+                    (Math.cos(t * 0.8 + i) * 0.4 + 0.5) * canvas.height,
+                    120 + i * 25, 0, Math.PI * 2
+                );
+                ctx.fill();
+            }
+
+            // 3Dブロック描画
+            drawStageBlocks();
+
+            // 魚影描画
+            ambientFishList.forEach(fish => fish.draw(ctx));
+
+            // 波紋描画
+            ripples.forEach(r => {
+                ctx.beginPath();
+                ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(186, 230, 253, ${r.alpha})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+
+            // 釣り糸＆ウキ
+            if (state !== GAME_STATES.READY && state !== GAME_STATES.START && state !== GAME_STATES.GAME_OVER) {
+                const rodX = canvas.width * 0.5;
+                const rodY = canvas.height + 20;
+
+                ctx.beginPath();
+                ctx.moveTo(rodX, rodY);
+                ctx.lineTo(floatPos.x, floatPos.y);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                let floatY = floatPos.y + Math.sin(floatPos.wave || 0) * 3;
+                if (state === GAME_STATES.FISH_NIBBLE) {
+                    floatY += (Math.random() - 0.5) * 8;
+                } else if (state === GAME_STATES.FISH_HIT) {
+                    floatY += 26;
+                }
+
+                ctx.save();
+                ctx.translate(floatPos.x, floatY);
+
+                ctx.beginPath();
+                ctx.arc(0, 0, 11, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(0, 2, 9, 0, Math.PI);
+                ctx.fillStyle = '#0f172a';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(0, 2, 9, Math.PI, Math.PI * 2);
+                ctx.fillStyle = '#ef4444';
+                ctx.fill();
+
+                ctx.fillStyle = '#fde047';
+                ctx.fillRect(-2, -16, 4, 12);
+
+                ctx.restore();
+            }
+        }
+
+        // カラフルなコンテナブロック描画
+        function drawStageBlocks() {
+            stageBlocks.forEach(b => {
+                ctx.save();
+
+                ctx.fillStyle = 'rgba(2, 12, 27, 0.45)';
+                ctx.beginPath();
+                ctx.moveTo(b.x, b.y + b.h);
+                ctx.lineTo(b.x + 35, b.y + b.h + 45);
+                ctx.lineTo(b.x + b.w + 35, b.y + b.h + 45);
+                ctx.lineTo(b.x + b.w + 35, b.y + 45);
+                ctx.lineTo(b.x + b.w, b.y);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = b.sideColor;
+                ctx.fillRect(b.x + 5, b.y + 5, b.w, b.h);
+
+                ctx.fillStyle = b.color;
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+                ctx.restore();
+            });
+        }
+
+        function createRipple(x, y, speed = 40, fade = 0.8) {
+            ripples.push({ x, y, radius: 4, speed, fade, alpha: 0.8 });
+        }
+
+        // --- キャスト・フッキングメカニクス ---
+        function castRod(targetX, targetY) {
+            if (state !== GAME_STATES.READY) return;
+
+            sound.init();
+            sound.playCast();
+
+            floatPos = { x: targetX, y: targetY, wave: 0 };
+            createRipple(targetX, targetY, 65, 0.6);
+
+            state = GAME_STATES.CASTING;
+            updateGuide('魚影が近づいてくるのを待っています...');
+
+            let closestFish = null;
+            let minDist = 9999;
+            ambientFishList.forEach(fish => {
+                const dist = Math.hypot(fish.x - targetX, fish.y - targetY);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closestFish = fish;
+                }
+            });
+
+            if (closestFish && minDist < 240) {
+                activeTargetFish = closestFish;
+                activeTargetFish.isAttracted = true;
+
+                hitTimer = setTimeout(() => {
+                    if (state === GAME_STATES.CASTING) startFishNibble();
+                }, 1000 + minDist * 3.5);
+            } else {
+                hitTimer = setTimeout(() => {
+                    if (state === GAME_STATES.CASTING) {
+                        const newFish = new AmbientFish();
+                        newFish.x = targetX + (Math.random() < 0.5 ? -120 : 120);
+                        newFish.y = targetY + (Math.random() < 0.5 ? -120 : 120);
+                        newFish.isAttracted = true;
+                        ambientFishList.push(newFish);
+                        activeTargetFish = newFish;
+                        startFishNibble();
+                    }
+                }, 1800);
+            }
+        }
+
+        function startFishNibble() {
+            state = GAME_STATES.FISH_NIBBLE;
+            updateGuide('おや...？ ウキがつつかれている！');
+
+            let nibbles = 0;
+            const totalNibbles = 1 + Math.floor(Math.random() * 2);
+
+            function doNibble() {
+                if (state !== GAME_STATES.FISH_NIBBLE) return;
+
+                sound.playSplash();
+                createRipple(floatPos.x, floatPos.y, 35, 1.2);
+                nibbles++;
+
+                if (nibbles >= totalNibbles) {
+                    setTimeout(triggerHit, 400 + Math.random() * 500);
+                } else {
+                    nibbleTimer = setTimeout(doNibble, 500 + Math.random() * 600);
+                }
+            }
+            nibbleTimer = setTimeout(doNibble, 300);
+        }
+
+        function triggerHit() {
+            if (state !== GAME_STATES.FISH_NIBBLE) return;
+
+            state = GAME_STATES.FISH_HIT;
+            sound.playHit();
+            createRipple(floatPos.x, floatPos.y, 140, 0.5);
+
+            document.getElementById('hit-banner').classList.remove('hidden');
+            updateGuide('【HIT!!】今すぐ画面をタップして引き上げろ！');
+
+            const creature = activeTargetFish.creature;
+            const hitWindow = Math.max(400, 820 - creature.stars * 70);
+
+            hitWindowTimeout = setTimeout(() => {
+                if (state === GAME_STATES.FISH_HIT) {
+                    missFish('タイミングが遅くて逃げられてしまった！');
+                }
+            }, hitWindow);
+        }
+
+        function reelIn() {
+            if (state === GAME_STATES.READY) return;
+
+            if (state === GAME_STATES.CASTING || state === GAME_STATES.FISH_NIBBLE) {
+                clearTimeout(hitTimer);
+                clearTimeout(nibbleTimer);
+                missFish('早すぎる！驚いた魚が逃げてしまった！');
+                return;
+            }
+
+            if (state === GAME_STATES.FISH_HIT) {
+                clearTimeout(hitWindowTimeout);
+                document.getElementById('hit-banner').classList.add('hidden');
+
+                const creature = activeTargetFish.creature;
+
+                if (Math.random() <= creature.successRate) {
+                    sound.playCatch();
+                    combo++;
+                    caughtCount++;
+
+                    const size = Math.floor(
+                        creature.sizeMin + Math.random() * (creature.sizeMax - creature.sizeMin)
+                    );
+                    const earnedScore = Math.floor(creature.score * (1 + (combo - 1) * 0.25));
+                    score += earnedScore;
+
+                    document.getElementById('score-display').innerText = score.toLocaleString();
+                    if (combo > 1) {
+                        document.getElementById('combo-container').classList.remove('hidden');
+                        document.getElementById('combo-count').innerText = combo;
+                    }
+
+                    if (!caughtHistory[creature.id]) {
+                        caughtHistory[creature.id] = { count: 0, maxSize: 0 };
+                    }
+                    caughtHistory[creature.id].count++;
+                    if (size > caughtHistory[creature.id].maxSize) {
+                        caughtHistory[creature.id].maxSize = size;
+                    }
+
+                    showCatchModal(creature, size, earnedScore);
+                    state = GAME_STATES.RESULT_CATCH;
+
+                    ambientFishList = ambientFishList.filter(f => f !== activeTargetFish);
+                    ambientFishList.push(new AmbientFish());
+                    activeTargetFish = null;
+                } else {
+                    missFish(`糸が切れた！ ${creature.name} は逃げてしまった... (成功率 ${Math.round(creature.successRate * 100)}%)`);
+                }
+            }
+        }
+
+        function missFish(reason) {
+            sound.playEscape();
+            combo = 0;
+            document.getElementById('combo-container').classList.add('hidden');
+            document.getElementById('hit-banner').classList.add('hidden');
+
+            if (activeTargetFish) {
+                activeTargetFish.isAttracted = false;
+                activeTargetFish = null;
+            }
+
+            updateGuide(reason);
+            state = GAME_STATES.READY;
+        }
+
+        function getRandomCreatureByRarity() {
+            const weights = { 1: 45, 2: 30, 3: 15, 4: 8, 5: 2 };
+            const pool = [];
+            CREATURE_DATABASE.forEach(c => {
+                const w = weights[c.stars] || 10;
+                for (let i = 0; i < w; i++) pool.push(c);
+            });
+            return pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        // --- UI Modal ---
+        function updateGuide(text) {
+            document.getElementById('guide-overlay').innerText = text;
+        }
+
+        function renderStars(count) {
+            let s = '';
+            for (let i = 0; i < 5; i++) s += i < count ? '★' : '☆';
+            return s;
+        }
+
+        function showCatchModal(creature, size, scoreGained) {
+            document.getElementById('catch-stars').innerText = renderStars(creature.stars);
+            
+            const rarityLabels = { 1: 'COMMON', 2: 'NORMAL', 3: 'RARE', 4: 'SUPER RARE', 5: 'LEGENDARY' };
+            document.getElementById('catch-rarity').innerText = rarityLabels[creature.stars];
+            document.getElementById('catch-rarity').className = `inline-block px-3 py-0.5 rounded-full text-[11px] font-black mb-2 ${getRarityBadgeStyle(creature.stars)}`;
+
+            document.getElementById('catch-svg-container').innerHTML = creature.svg;
+            document.getElementById('catch-name').innerText = creature.name;
+            document.getElementById('catch-category').innerText = `【${creature.category}】`;
+            document.getElementById('catch-size').innerText = `${size} cm`;
+            document.getElementById('catch-score').innerText = `+${scoreGained}`;
+            document.getElementById('catch-desc').innerText = creature.desc;
+
+            const modal = document.getElementById('catch-modal');
+            const card = document.getElementById('catch-card');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                card.classList.remove('scale-90', 'opacity-0');
+                card.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeCatchModal() {
+            const modal = document.getElementById('catch-modal');
+            const card = document.getElementById('catch-card');
+            card.classList.remove('scale-100', 'opacity-100');
+            card.classList.add('scale-90', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                if (state !== GAME_STATES.GAME_OVER) {
+                    state = GAME_STATES.READY;
+                    updateGuide('泳いでいる魚影の近くをタップして仕掛けを投げよう！');
+                }
+            }, 200);
+        }
+
+        function getRarityBadgeStyle(stars) {
+            switch(stars) {
+                case 1: return 'bg-emerald-400 text-slate-950';
+                case 2: return 'bg-teal-400 text-slate-950';
+                case 3: return 'bg-cyan-400 text-slate-950';
+                case 4: return 'bg-purple-400 text-white';
+                case 5: return 'bg-gradient-to-r from-yellow-300 via-amber-400 to-red-500 text-slate-950 font-extrabold';
+                default: return 'bg-slate-400 text-white';
+            }
+        }
+
+        function openBookModal() {
+            const listContainer = document.getElementById('book-list');
+            listContainer.innerHTML = '';
+
+            let discoveredTypes = 0;
+
+            CREATURE_DATABASE.forEach(c => {
+                const history = caughtHistory[c.id];
+                const isDiscovered = !!history && history.count > 0;
+                if (isDiscovered) discoveredTypes++;
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl border flex items-center gap-3 ${
+                    isDiscovered 
+                        ? 'bg-slate-800/90 border-slate-700' 
+                        : 'bg-slate-950/70 border-slate-900 opacity-50'
+                }`;
+
+                card.innerHTML = `
+                    <div class="w-14 h-14 bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-center p-1 flex-shrink-0">
+                        ${isDiscovered ? c.svg : '<span class="text-xl text-slate-600 font-bold">❓</span>'}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-white truncate">${isDiscovered ? c.name : '？？？？'}</span>
+                            <span class="text-[10px] text-yellow-400 font-bold">${renderStars(c.stars)}</span>
+                        </div>
+                        <div class="text-[10px] text-cyan-400 font-semibold mb-1">【${c.category}】 (成功率: ${Math.round(c.successRate * 100)}%)</div>
+                        ${isDiscovered ? `
+                            <div class="flex gap-3 text-[10px] text-slate-300 bg-slate-900/80 px-2 py-1 rounded-lg">
+                                <span>釣った回数: <strong class="text-yellow-300 font-bold">${history.count} 回</strong></span>
+                                <span>最大: <strong class="text-cyan-300 font-bold">${history.maxSize} cm</strong></span>
+                            </div>
+                        ` : `
+                            <span class="text-[10px] text-slate-500">未発見</span>
+                        `}
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+
+            const percent = Math.floor((discoveredTypes / CREATURE_DATABASE.length) * 100);
+            document.getElementById('book-completion').innerText = `コンプリート: ${percent}%`;
+            document.getElementById('book-modal').classList.remove('hidden');
+        }
+
+        function closeBookModal() {
+            document.getElementById('book-modal').classList.add('hidden');
+        }
+
+        function endGame() {
+            state = GAME_STATES.GAME_OVER;
+            clearInterval(timerInterval);
+
+            document.getElementById('final-score').innerText = score.toLocaleString();
+            document.getElementById('final-count').innerText = `${caughtCount} 匹`;
+
+            let maxStars = 0;
+            Object.keys(caughtHistory).forEach(id => {
+                const item = CREATURE_DATABASE.find(c => c.id === id);
+                if (item && item.stars > maxStars) maxStars = item.stars;
+            });
+            document.getElementById('final-max-rarity').innerText = maxStars > 0 ? renderStars(maxStars) : '-';
+
+            let rank = '駆け出し釣り人';
+            if (score > 12000) rank = '👑 伝説の両生類マスター';
+            else if (score > 7000) rank = '🌟 水生生物プロフィッシャー';
+            else if (score > 3500) rank = '🎣 ベテラン釣り名人';
+            else if (score > 1000) rank = '🐟 一人前の釣り人';
+
+            document.getElementById('final-rank').innerText = rank;
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        function restartGame() {
+            score = 0;
+            combo = 0;
+            caughtCount = 0;
+            timeLeft = 60; // 1分にリセット
+            caughtHistory = {};
+
+            document.getElementById('score-display').innerText = '0';
+            document.getElementById('combo-container').classList.add('hidden');
+            document.getElementById('result-modal').classList.add('hidden');
+
+            resizeCanvas();
+            initAmbientFish();
+            state = GAME_STATES.READY;
+            updateTimerUI();
+            startTimer();
+            updateGuide('泳いでいる魚影の近くをタップして仕掛けを投げよう！');
+        }
+
+        // --- イベント ---
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            if (state === GAME_STATES.READY) {
+                castRod(x, y);
+            } else if (state === GAME_STATES.CASTING || state === GAME_STATES.FISH_NIBBLE || state === GAME_STATES.FISH_HIT) {
+                reelIn();
+            }
+        });
+
+        document.getElementById('start-btn').addEventListener('click', () => {
+            sound.init();
+            document.getElementById('start-modal').classList.add('hidden');
+            resizeCanvas();
+            initAmbientFish();
+            state = GAME_STATES.READY;
+            startTimer();
+        });
+
+        document.getElementById('catch-close-btn').addEventListener('click', closeCatchModal);
+        document.getElementById('book-btn').addEventListener('click', openBookModal);
+        document.getElementById('book-close-btn').addEventListener('click', closeBookModal);
+        document.getElementById('restart-btn').addEventListener('click', restartGame);
+
+        document.getElementById('sound-btn').addEventListener('click', () => {
+            sound.muted = !sound.muted;
+            document.getElementById('sound-btn').innerText = sound.muted ? '🔇' : '🔊';
+        });
+
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
