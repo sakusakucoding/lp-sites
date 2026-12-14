@@ -24,6 +24,8 @@ function message(e: unknown): string {
   if (m.includes("pin must be 4 digits")) return "番号は数字4けたです";
   if (m.includes("bonus already played")) return "このボーナスは もう あそんだよ";
   if (m.includes("bonus not available")) return "いまは ボーナスが ないよ";
+  if (m.includes("bad category")) return "この子には、その種類のやることは作れません";
+  if (m.includes("kid not found")) return "その子は見つかりません";
   if (m.includes("child only")) return "ボーナスゲームは子どものアカウントで あそべるよ";
   if (m.includes("not a family member")) return "家族の一覧に入っていません";
   console.error("ykc action", m);
@@ -73,24 +75,24 @@ export async function unapproveAction(month: string, taskId: string, d: string) 
 export async function approveAllAction(month: string, d: string | null) {
   return run(month, "ykc_approve_all", { p_date: d ? date(d) : null });
 }
-export async function addDayTaskAction(month: string, d: string, name: string, category: string, points: number | null) {
+export async function addDayTaskAction(month: string, d: string, name: string, category: string, points: number | null, kidId: string | null = null) {
   const nm = text(name, 20);
   if (!nm) return { ok: false, error: "名前を入れてね" } as ActionResult;
-  return run(month, "ykc_add_day_task", { p_date: date(d), p_name: nm, p_category: cat(category), p_points: points == null ? null : int(points, 0, 1000) });
+  return run(month, "ykc_add_day_task", { p_date: date(d), p_name: nm, p_category: cat(category), p_points: points == null ? null : int(points, 0, 1000), p_kid: kidId });
 }
-export async function markAchievedAction(month: string, d: string, on: boolean) {
-  return run(month, on ? "ykc_mark_achieved" : "ykc_unmark_achieved", { p_date: date(d) });
+export async function markAchievedAction(month: string, d: string, on: boolean, kidId: string | null = null) {
+  return run(month, on ? "ykc_mark_achieved" : "ykc_unmark_achieved", { p_date: date(d), p_kid: kidId });
 }
 
 // ---- やることのマスタ
-export async function saveTaskAction(month: string, input: { id: string | null; name: string; category: string; points: number; weekdays: number[]; onlyDate: string | null }) {
+export async function saveTaskAction(month: string, input: { id: string | null; kidId: string | null; name: string; category: string; points: number; weekdays: number[]; onlyDate: string | null }) {
   const nm = text(input.name, 20);
   if (!nm) return { ok: false, error: "名前を入れてください" } as ActionResult;
   const days = [...new Set((input.weekdays ?? []).map(Number).filter((w) => w >= 0 && w <= 6))];
   if (!days.length && !isDate(input.onlyDate)) return { ok: false, error: "曜日を1つ以上選んでください" } as ActionResult;
   return run(month, "ykc_upsert_task", {
     p_id: input.id || null, p_name: nm, p_category: cat(input.category), p_points: int(input.points, 0, 1000),
-    p_weekdays: days, p_only_date: days.length ? null : input.onlyDate,
+    p_weekdays: days, p_only_date: days.length ? null : input.onlyDate, p_kid: input.id ? null : input.kidId,
   });
 }
 export async function archiveTaskAction(month: string, id: string) {
@@ -170,11 +172,23 @@ export async function removeMemberAction(month: string, email: string) {
 }
 
 // ---- 花丸ボーナスゲーム（子どものアカウントだけ。1日1回）
-export async function bonusStartAction(month: string, d: string) {
-  return run(month, "ykc_bonus_start", { p_date: date(d) });
+export async function bonusStartAction(month: string, d: string, kidId: string | null = null) {
+  return run(month, "ykc_bonus_start", { p_date: date(d), p_kid: kidId });
 }
-export async function bonusFinishAction(month: string, d: string, points: number) {
-  return run(month, "ykc_bonus_finish", { p_date: date(d), p_points: int(points, 0, 10) });
+export async function bonusFinishAction(month: string, d: string, points: number, kidId: string | null = null) {
+  return run(month, "ykc_bonus_finish", { p_date: date(d), p_points: int(points, 0, 10), p_kid: kidId });
+}
+
+// ---- 子ども（ページ）の追加と名前の変更（親のアカウントだけ）
+export async function addKidAction(month: string, name: string, kind: string) {
+  const nm = text(name, 20);
+  if (!nm) return { ok: false, error: "名前を入れてください" } as ActionResult;
+  return run(month, "ykc_add_kid", { p_name: nm, p_kind: kind === "points" ? "points" : "simple" });
+}
+export async function renameKidAction(month: string, id: string, name: string) {
+  const nm = text(name, 20);
+  if (!nm) return { ok: false, error: "名前を入れてください" } as ActionResult;
+  return run(month, "ykc_rename_kid", { p_id: id, p_name: nm });
 }
 
 // ---- 通知（家族の端末）

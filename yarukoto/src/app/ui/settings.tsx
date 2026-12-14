@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { pushSubscribeAction, pushUnsubscribeAction, removeMemberAction, saveMemberAction, signOutAction } from "@/app/actions";
+import { addKidAction, pushSubscribeAction, pushUnsubscribeAction, removeMemberAction, renameKidAction, saveMemberAction, signOutAction } from "@/app/actions";
 import { useApp } from "./ctx";
 
 export function SettingsView() {
@@ -10,6 +10,7 @@ export function SettingsView() {
   return (
     <>
       <NotifyCard parent={account} />
+      <KidsCard account={account} />
       <section className="card">
         <h2>家族</h2>
         <p className="sub">{snap.me.family_name}。ここにあるアドレスだけがログインできます。娘さんのアカウントも、ここに入れたアドレスでログインします。</p>
@@ -31,6 +32,43 @@ export function SettingsView() {
         </form>
       </section>
     </>
+  );
+}
+
+/** 子どものページ（上のタブで切り替わる）。名前の変更と、ポイントなしの子ども（弟など）の追加 */
+function KidsCard({ account }: { account: boolean }) {
+  const { snap, all, act } = useApp();
+  const [name, setName] = useState("");
+  return (
+    <section className="card">
+      <h2>子どものページ</h2>
+      <p className="sub">画面の上のタブで、子どもごとのページを切り替えます。{account ? "名前はここで変えられます。" : ""}</p>
+      <ul className="hist">
+        {all.kids.map((k) => (
+          <li key={k.id}>
+            <span>{k.name}<br /><small className="sub">{k.kind === "simple" ? `ポイントなし（花丸の日に貯金箱へ${k.daily_yen}円）` : "ポイント制"}</small></span>
+            {account && (
+              <button className="btn sm ghost" onClick={() => {
+                const n = window.prompt("新しい名前（20文字まで）", k.name);
+                if (n && n.trim() && n.trim() !== k.name) void act(() => renameKidAction(snap.month, k.id, n), { ok: "名前を変えました" });
+              }}>名前を変える</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {account && (
+        <form style={{ marginTop: 12 }} onSubmit={async (e) => {
+          e.preventDefault();
+          if (!window.confirm(`「${name.trim()}」のページを足しますか？（ポイントなし。家のお手伝い2つと、やってみよう1つが入ります）`)) return;
+          const r = await act(() => addKidAction(snap.month, name, "simple"), { ok: "ページを足しました" });
+          if (r?.ok) setName("");
+        }}>
+          <h3>ポイントなしの子どもを足す</h3>
+          <label className="f">名前<input required maxLength={20} value={name} onChange={(e) => setName(e.target.value)} placeholder="例：おとうと" /></label>
+          <button className="btn sm">足す</button>
+        </form>
+      )}
+    </section>
   );
 }
 

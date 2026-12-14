@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { archiveRewardAction, cancelRequestAction, decideRequestAction, requestRewardAction, saveRewardAction } from "@/app/actions";
-import type { RedemptionStatus } from "@/lib/model";
+import { md, weekday, type RedemptionStatus } from "@/lib/model";
 import { useApp } from "./ctx";
 import { Icon } from "./icons";
+import { Piggy } from "./piggy";
 
 const STATUS_KID: Record<RedemptionStatus, string> = { requested: "申請中", approved: "使った", rejected: "今回はなし", cancelled: "取り消し" };
 const STATUS: Record<RedemptionStatus, string> = { requested: "申請中", approved: "承認（使用済み）", rejected: "見送り", cancelled: "取り下げ" };
@@ -12,6 +13,37 @@ const day = (iso: string) => new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/
 
 /** ポイントと交換メニュー（利用申請ページ） */
 export function PointsView() {
+  const { person } = useApp();
+  return person.kind === "simple" ? <PiggyView /> : <PointsBody />;
+}
+
+/** ポイントなしの子ども：貯金箱。花丸の日ごとに入ったお金 */
+function PiggyView() {
+  const { snap, all, person, kid } = useApp();
+  const WDK = ["日", "月", "火", "水", "木", "金", "土"];
+  const yen = all.piggy[person.id] ?? 0;
+  const recent = [...snap.results].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14);
+  return (
+    <>
+      <section className="card piggy-view">
+        <Piggy />
+        <p className="yen">{yen}<small>円</small></p>
+        <p className="sub center">{kid ? "花丸の日に 貯金箱へ入ったお金だよ" : `${person.name}の貯金箱。花丸の日ごとに ${person.daily_yen}円ずつたまります（親が「達成にする」日もふくむ）`}</p>
+      </section>
+      <section className="card">
+        <h2>{kid ? "これまで" : "入った日"}</h2>
+        <ul className="hist">
+          {recent.map((r) => (
+            <li key={r.date}><span>{md(r.date)}（{WDK[weekday(r.date)]}）</span><span className="pill st-approved">+{person.daily_yen}円</span></li>
+          ))}
+          {!recent.length && <li className="empty">{kid ? "花丸をもらうと、ここに出るよ" : "まだありません"}</li>}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+function PointsBody() {
   const { snap, kid, parent, act, setOverlay } = useApp();
   const p = snap.points;
   const requests = snap.redemptions.filter((r) => r.status === "requested");
