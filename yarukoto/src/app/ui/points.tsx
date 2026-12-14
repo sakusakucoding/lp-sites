@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { archiveRewardAction, cancelRequestAction, decideRequestAction, requestRewardAction, saveRewardAction } from "@/app/actions";
-import { md, weekday, type RedemptionStatus } from "@/lib/model";
+import { archiveRewardAction, cancelRequestAction, decideRequestAction, piggyCancelAction, piggyDecideAction, piggyRequestAction, requestRewardAction, saveRewardAction } from "@/app/actions";
+import { EMPTY_PIGGY, md, weekday, type RedemptionStatus } from "@/lib/model";
 import { useApp } from "./ctx";
 import { Icon } from "./icons";
 import { Piggy } from "./piggy";
@@ -17,21 +17,80 @@ export function PointsView() {
   return person.kind === "simple" ? <PiggyView /> : <PointsBody />;
 }
 
-/** ポイントなしの子ども：貯金箱。花丸の日ごとに入ったお金 */
+/** ポイントなしの子ども：貯金箱。いまの残高を出しつつ、入った累積と払い戻しの記録を残す。払い戻しは10円単位で申請→親が承認 */
 function PiggyView() {
-  const { snap, all, person, kid } = useApp();
+  const { snap, all, person, kid, parent, act } = useApp();
   const WDK = ["日", "月", "火", "水", "木", "金", "土"];
-  const yen = all.piggy[person.id] ?? 0;
+  const p = all.piggy[person.id] ?? EMPTY_PIGGY;
+  const reqs = all.piggyReqs.filter((r) => r.kid_id === person.id);
+  const waiting = reqs.filter((r) => r.status === "requested");
   const recent = [...snap.results].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14);
+  const [amount, setAmount] = useState("10");
+  const n = Number(amount);
+  const valid = Number.isInteger(n) && n > 0 && n % 10 === 0 && n <= p.available;
   return (
     <>
       <section className="card piggy-view">
         <Piggy />
-        <p className="yen">{yen}<small>円</small></p>
-        <p className="sub center">{kid ? "花丸の日に 貯金箱へ入ったお金だよ" : `${person.name}の貯金箱。花丸の日ごとに ${person.daily_yen}円ずつたまります（親が「達成にする」日もふくむ）`}</p>
+        <p className="yen">{p.balance}<small>円</small></p>
+        <p className="sub center">{kid ? "いま貯金箱に入っているお金だよ" : `${person.name}の貯金箱の残高`}</p>
+        <p className="sub center" style={{ marginTop: 6 }}>
+          これまでに入った合計 {p.earned}円 ／ 払い出した合計 {p.spent}円{p.reserved ? ` ／ 申請中 ${p.reserved}円` : ""}
+        </p>
       </section>
+
+      {parent && waiting.length > 0 && (
+        <section className="card">
+          <h2>払い戻しの申請</h2>
+          <div className="inbox" style={{ marginTop: 10 }}>
+            {waiting.map((r) => (
+              <div key={r.id} className="irow">
+                <span className="nm">{person.name}の貯金箱</span><span className="badge pt">{r.amount}円</span><span className="d">{day(r.requested_at)}</span>
+                <div className="row">
+                  <button className="btn sm blue" disabled={p.balance < r.amount} onClick={() => act(() => piggyDecideAction(snap.month, r.id, true), { ok: `${r.amount}円 払い出しました` })}>承認</button>
+                  <button className="btn sm ghost" onClick={() => act(() => piggyDecideAction(snap.month, r.id, false))}>見送り</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="card">
-        <h2>{kid ? "これまで" : "入った日"}</h2>
+        <h2>{kid ? "お金を出す" : "払い戻しを申請する"}</h2>
+        <p className="sub" style={{ marginBottom: 10 }}>{kid ? "出したい金額（10円ずつ）を入れて申請すると、おうちの人がOKしたときに貯金箱から出るよ。" : "10円単位で金額を指定します。承認すると残高が減ります。"}</p>
+        <form className="add" onSubmit={async (e) => {
+          e.preventDefault();
+          if (!valid) return;
+          const r = await act(() => piggyRequestAction(snap.month, person.id, n), { ok: kid ? "申請したよ！" : "申請しました" });
+          if (r?.ok) setAmount("10");
+        }}>
+          <input type="number" inputMode="numeric" min={10} step={10} max={Math.max(10, p.available)} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="払い戻す金額（円）" />
+          <button className="btn sm" disabled={!valid}>{p.available < 10 ? "出せるお金がないよ" : "申請"}</button>
+        </form>
+        <p className="sub" style={{ marginTop: 8 }}>申請できるのは あと {p.available}円までです（申請中の分をのぞく）。</p>
+      </section>
+
+      <section className="card">
+        <h2>{kid ? "お金を出した記録" : "払い戻しの記録"}</h2>
+        <ul className="hist">
+          {reqs.map((r) => (
+            <li key={r.id}>
+              <span>{day(r.requested_at)} {r.amount}円</span>
+              <span className="row">
+                <span className={`pill st-${r.status}`}>{kid ? STATUS_KID[r.status] : STATUS[r.status]}</span>
+                {r.status === "requested" && (parent || r.requested_by === snap.me.user_id) && (
+                  <button className="btn sm ghost" onClick={() => act(() => piggyCancelAction(snap.month, r.id))}>取り消す</button>
+                )}
+              </span>
+            </li>
+          ))}
+          {!reqs.length && <li className="empty">{kid ? "まだないよ" : "まだありません"}</li>}
+        </ul>
+      </section>
+
+      <section className="card">
+        <h2>{kid ? "貯金箱に入った日" : "入った日"}</h2>
         <ul className="hist">
           {recent.map((r) => (
             <li key={r.date}><span>{md(r.date)}（{WDK[weekday(r.date)]}）</span><span className="pill st-approved">+{person.daily_yen}円</span></li>

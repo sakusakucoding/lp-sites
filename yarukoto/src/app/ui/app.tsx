@@ -160,7 +160,7 @@ export function App({ initial, demo = false, initialKid = null, initialOverlay =
         .find((b) => b.date != null) ?? null
     : null;
   const pendingChecks = all.checks.filter((c) => c.status === "applied").length;
-  const pendingRequests = all.redemptions.filter((r) => r.status === "requested").length;
+  const pendingRequests = all.redemptions.filter((r) => r.status === "requested").length + all.piggyReqs.filter((r) => r.status === "requested").length;
   const little = person.kind === "simple";
 
   const tabs: [View, string, IconName, number?][] = parent

@@ -15,6 +15,9 @@ function message(e: unknown): string {
   const m = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : "";
   if (m.includes("child can check only today") || m.includes("child can uncheck only today")) return "チェックできるのは今日の分だけだよ";
   if (m.includes("future date")) return "まだ先の日です";
+  if (m.includes("not enough money")) return "貯金箱の お金が足りないよ";
+  if (m.includes("bad amount")) return "10円ずつの金額を入れてね";
+  if (m.includes("no piggy bank")) return "この子に貯金箱はありません";
   if (m.includes("not enough points")) return "ポイントが足りないよ";
   if (m.includes("parent account only")) return "親のアカウント（メールでログイン）からだけできます";
   if (m.includes("parent only")) return "親のアカウントからだけできます";
@@ -158,6 +161,17 @@ export async function archiveRewardAction(month: string, id: string) {
   return run(month, "ykc_archive_reward", { p_id: id });
 }
 
+
+// ---- 貯金箱の払い戻し（10円単位。ポイントの交換と同じ申請→承認）
+export async function piggyRequestAction(month: string, kidId: string, amount: number) {
+  return run(month, "ykc_piggy_request", { p_kid: kidId, p_amount: int(amount, 0, 1_000_000) });
+}
+export async function piggyCancelAction(month: string, id: string) {
+  return run(month, "ykc_piggy_cancel", { p_id: id });
+}
+export async function piggyDecideAction(month: string, id: string, approve: boolean) {
+  return run(month, "ykc_piggy_decide", { p_id: id, p_approve: approve });
+}
 
 // ---- 家族のメンバー（親のアカウントだけ）
 export async function saveMemberAction(month: string, email: string, role: string, name: string) {

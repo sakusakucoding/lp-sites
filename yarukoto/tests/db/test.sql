@@ -374,6 +374,35 @@ select t_assert(t_fails(format($q$ select ykc_bonus_start(ykc_private.today(), %
 reset role;
 select t_assert((ykc_private.points(:'fam') ->> 'earned')::int = :earned0 + 1 + 10, '弟のゲームで姉のポイントは増えない');
 
+-- ===== 貯金箱の払い戻し申請（10円単位。承認で残高が減る。申請中の分は使えない）
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'earned')::int = 10, '累積は10円');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'balance')::int = 10, '残高は10円');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 5) $q$, :'k2')), '10円単位でないと申請できない');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 20) $q$, :'k2')), '残高を超える申請はできない');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 10) $q$, :'k1')), 'ポイント制の子どもに貯金箱はない');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 10) $q$, :'k_other')), 'よその子どもの貯金箱は使えない');
+select ykc_piggy_request(:'k2', 10) as w1 \gset
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'available')::int = 0, '申請中の分は申請に使えない');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'balance')::int = 10, '申請中はまだ残高が減らない');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 10) $q$, :'k2')), '申請中の分を重ねて申請できない');
+select t_assert(t_fails(format($q$ select ykc_piggy_decide(%L, true) $q$, :'w1')), '娘さんは承認できない');
+select ykc_piggy_cancel(:'w1');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'available')::int = 10, '取り下げると申請に使える額がもどる');
+select ykc_piggy_request(:'k2', 10) as w2 \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_piggy_decide(:'w2', true);
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'balance')::int = 0, '承認すると残高が減る');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'earned')::int = 10, '累積は減らない（記録として残る）');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'spent')::int = 10, '払い出した合計');
+select t_assert(t_fails(format($q$ select ykc_piggy_decide(%L, true) $q$, :'w2')), '決めた申請は決め直せない');
+select t_assert((select count(*) from ykc_piggy_withdrawals) = 2, '申請の記録は家族で読める');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select t_assert((select count(*) from ykc_piggy_withdrawals) = 0, 'よその家族の申請は見えない');
+select t_assert(t_fails($q$ insert into ykc_piggy_withdrawals(family_id, kid_id, amount, requested_by) values (gen_random_uuid(), gen_random_uuid(), 10, gen_random_uuid()) $q$), '直接は書き込めない');
+reset role;
+
 -- anon は何もできない
 set role anon;
 select t_assert(t_fails($q$ select * from ykc_tasks $q$) or (select count(*) from ykc_tasks) = 0, 'anon は読めない');

@@ -64,7 +64,14 @@ export function demoSnapshot(role: Role): Snapshot {
       { email: "kid@example.com", role: "child", display_name: "むすめ" },
     ],
     kids,
-    piggy: { k1: 0, k2: littleDays * 10 },
+    piggy: {
+      k1: { earned: 0, spent: 0, reserved: 0, balance: 0, available: 0 },
+      k2: { earned: littleDays * 10, spent: 30, reserved: 20, balance: littleDays * 10 - 30, available: littleDays * 10 - 50 },
+    },
+    piggyReqs: [
+      { id: "w1", kid_id: "k2", amount: 20, status: "requested", requested_by: "demo", requested_at: new Date().toISOString(), decided_at: null },
+      { id: "w2", kid_id: "k2", amount: 30, status: "approved", requested_by: "demo", requested_at: new Date(Date.now() - 6e8).toISOString(), decided_at: null },
+    ],
   };
 }
 

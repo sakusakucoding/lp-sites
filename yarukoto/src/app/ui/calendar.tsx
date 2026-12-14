@@ -1,6 +1,6 @@
 "use client";
 
-import { addMonths, achieved, bonusDate, catsOf, jstToday, appliedCategories, CAT_KID, CAT_NAME, daysInMonth, doneCategories, gameOK, weekday, addDays, type Snapshot } from "@/lib/model";
+import { addMonths, achieved, bonusDate, catsOf, EMPTY_PIGGY, jstToday, appliedCategories, CAT_KID, CAT_NAME, daysInMonth, doneCategories, gameOK, weekday, addDays, type Snapshot } from "@/lib/model";
 import { approveAllAction } from "@/app/actions";
 import { useApp } from "./ctx";
 import { Hanamaru } from "./hanamaru";
@@ -43,7 +43,7 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
   const earned = sum("approved") + bonusToday;
   // ポイントなしの子どものゲームは、スマホを持たないので、親のスマホからも遊べる
   const bonus = kid || little ? bonusDate(snap.results, snap.bonus, today) : null;
-  const piggy = all.piggy[person.id] ?? 0;
+  const piggy = (all.piggy[person.id] ?? EMPTY_PIGGY).balance;
   const waiting = sum("applied");
 
   const big = ok
@@ -132,7 +132,7 @@ export function CalendarView({ onOpenInbox }: { onOpenInbox: () => void }) {
         <div className="stat"><b>{monthOk}<small>日</small></b><span>{kid ? "今月の花丸" : "この月の花丸"}</span></div>
         <div className="stat"><b>{streak(snap, today)}<small>日</small></b><span>連続</span></div>
         {little
-          ? <div className="stat"><b>{all.piggy[person.id] ?? 0}<small>円</small></b><span>貯金箱</span></div>
+          ? <div className="stat"><b>{(all.piggy[person.id] ?? EMPTY_PIGGY).balance}<small>円</small></b><span>貯金箱</span></div>
           : <div className="stat"><b>{snap.points.balance}<small>pt</small></b><span>{kid ? "使えるポイント" : "確定ポイント"}</span></div>}
       </section>
     </>

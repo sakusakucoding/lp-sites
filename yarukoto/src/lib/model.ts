@@ -83,6 +83,19 @@ export type BonusPlay = { kid_id: string; date: string; points: number; finished
 
 export type Points = { earned: number; bonus?: number; pending: number; spent: number; reserved: number; balance: number; available: number };
 
+/** 貯金箱の集計（円）。earned=入った累積、spent=払い出し済み、reserved=申請中、balance=いまの残高、available=申請に使える額 */
+export type PiggySummary = { earned: number; spent: number; reserved: number; balance: number; available: number };
+export type PiggyWithdrawal = {
+  id: string;
+  kid_id: string;
+  amount: number;
+  status: RedemptionStatus;
+  requested_by: string;
+  requested_at: string;
+  decided_at: string | null;
+};
+export const EMPTY_PIGGY: PiggySummary = { earned: 0, spent: 0, reserved: 0, balance: 0, available: 0 };
+
 export type Member = { email: string; role: Role; display_name: string };
 
 export type Snapshot = {
@@ -98,7 +111,8 @@ export type Snapshot = {
   points: Points;
   members: Member[];
   kids: Kid[]; // 子ども（ページ）の一覧。最初の子どもが先頭
-  piggy: Record<string, number>; // 子どもごとの貯金箱の金額（円）
+  piggy: Record<string, PiggySummary>; // 子どもごとの貯金箱（累積・払い出し・残高）
+  piggyReqs: PiggyWithdrawal[]; // 貯金箱の払い戻し申請（新しい順）
 };
 
 /** 1人の子どものページとして見せる画面データ（やること・チェック・花丸・ボーナスをその子の分だけにする） */

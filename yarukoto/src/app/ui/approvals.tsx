@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { approveAction, approveAllAction, decideRequestAction } from "@/app/actions";
+import { approveAction, approveAllAction, decideRequestAction, piggyDecideAction } from "@/app/actions";
 import { CAT_NAME, md, weekday, type Check } from "@/lib/model";
 import { useApp } from "./ctx";
 
@@ -16,6 +16,7 @@ export function ApprovalsView() {
   const kidAdded = new Set(snap.tasks.filter((t) => t.added_role === "child").map((t) => t.id));
   const bulk = pending.filter((c) => !kidAdded.has(c.task_id)).length;
   const requests = snap.redemptions.filter((r) => r.status === "requested");
+  const piggyReqs = snap.piggyReqs.filter((r) => r.status === "requested");
   return (
     <>
       <section className="card">
@@ -57,6 +58,27 @@ export function ApprovalsView() {
         </div>
         <p className="sub">確定ポイント {snap.points.balance}pt。承認するとその分が減ります。</p>
       </section>
+      {snap.kids.some((k) => k.kind === "simple") && (
+        <section className="card">
+          <h2>貯金箱の払い戻し</h2>
+          {!piggyReqs.length && <p className="empty" style={{ marginTop: 8 }}>申請はありません。</p>}
+          <div className="inbox" style={{ marginTop: 10 }}>
+            {piggyReqs.map((r) => {
+              const k = snap.kids.find((x) => x.id === r.kid_id);
+              const bal = snap.piggy[r.kid_id]?.balance ?? 0;
+              return (
+                <div key={r.id} className="irow">
+                  <span className="nm">{k?.name}の貯金箱</span><span className="badge pt">{r.amount}円</span>
+                  <div className="row">
+                    <button className="btn sm blue" disabled={bal < r.amount} onClick={() => act(() => piggyDecideAction(snap.month, r.id, true), { ok: `${r.amount}円 払い出しました` })}>承認</button>
+                    <button className="btn sm ghost" onClick={() => act(() => piggyDecideAction(snap.month, r.id, false))}>見送り</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </>
   );
 }

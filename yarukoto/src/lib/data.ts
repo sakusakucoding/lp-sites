@@ -26,7 +26,7 @@ export async function loadSnapshot(supabase: SupabaseClient, month: string): Pro
   const lo = me.today < from ? addDays(me.today, -1) : from;
   const hi = me.today > last ? me.today : last;
 
-  const [tasks, checks, pending, results, comments, rewards, redemptions, points, members, bonus, kids, piggy] = await Promise.all([
+  const [tasks, checks, pending, results, comments, rewards, redemptions, points, members, bonus, kids, piggy, piggyReqs] = await Promise.all([
     supabase.from("ykc_tasks").select("id,kid_id,name,category,points,weekdays,only_date,added_role,archived,sort").order("sort"),
     supabase.from("ykc_checks").select("task_id,kid_id,date,category,points,status,checked_at").gte("date", lo).lte("date", hi),
     supabase.from("ykc_checks").select("task_id,kid_id,date,category,points,status,checked_at").eq("status", "applied").or(`date.lt.${lo},date.gt.${hi}`),
@@ -39,9 +39,10 @@ export async function loadSnapshot(supabase: SupabaseClient, month: string): Pro
     supabase.from("ykc_members").select("email,role,display_name").order("role").order("display_name"),
     supabase.from("ykc_bonus_plays").select("kid_id,date,points,finished_at").gte("date", addDays(me.today, -7)),
     supabase.from("ykc_kids").select("id,name,kind,daily_yen,sort").order("sort").order("created_at"),
-    supabase.rpc("ykc_piggy"),
+    supabase.rpc("ykc_piggy_summary"),
+    supabase.from("ykc_piggy_withdrawals").select("id,kid_id,amount,status,requested_by,requested_at,decided_at").order("requested_at", { ascending: false }).limit(60),
   ]);
-  for (const r of [tasks, checks, pending, results, comments, rewards, redemptions, points, members, bonus, kids, piggy]) {
+  for (const r of [tasks, checks, pending, results, comments, rewards, redemptions, points, members, bonus, kids, piggy, piggyReqs]) {
     if (r.error) throw r.error;
   }
   return {
@@ -57,7 +58,8 @@ export async function loadSnapshot(supabase: SupabaseClient, month: string): Pro
     points: points.data,
     members: members.data ?? [],
     kids: kids.data ?? [],
-    piggy: (piggy.data ?? {}) as Record<string, number>,
+    piggy: (piggy.data ?? {}) as Snapshot["piggy"],
+    piggyReqs: piggyReqs.data ?? [],
   } as Snapshot;
 }
 
