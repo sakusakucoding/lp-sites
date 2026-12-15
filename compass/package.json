@@ -1,0 +1,11 @@
+{
+  "name": "compass",
+  "version": "3.0.0",
+  "private": true,
+  "description": "こどもの好き・特性コンパス（家族用）",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vercel dev",
+    "test": "node tests/smoke.js"
+  }
+}
