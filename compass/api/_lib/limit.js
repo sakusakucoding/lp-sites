@@ -13,13 +13,13 @@ function hasSupabase() {
 
 async function rpc(name, body) {
   const base = process.env.SUPABASE_URL.replace(/\/+$/, '');
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const headers = { 'Content-Type': 'application/json', apikey: key };
+  // 旧形式の service_role（JWT）は Authorization にも付ける。新形式の sb_secret_… は apikey だけ
+  if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
   const res = await fetch(`${base}/rest/v1/rpc/${name}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-    },
+    headers,
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`supabase rpc ${name} ${res.status}`);
