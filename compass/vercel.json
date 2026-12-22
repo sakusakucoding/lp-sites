@@ -1,0 +1,14 @@
+{
+  "functions": {
+    "api/chat.js": { "maxDuration": 60, "includeFiles": "public/prompts.js" }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    }
+  ]
+}

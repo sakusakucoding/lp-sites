@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=298a3429-34bf-4dca-b10c-96ba346c9a62
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>お魚漢字100 クイズ＆図鑑</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap');
+
+    body {
+      font-family: 'Zen Maru Gothic', sans-serif;
+      background: linear-gradient(180deg, #0f172a 0%, #1e3a8a 40%, #0284c7 100%);
+      min-height: 100vh;
+      color: #334155;
+    }
+
+    .font-kiwi {
+      font-family: 'Kiwi Maru', serif;
+    }
+
+    /* 泡のアニメーション */
+    .bubble {
+      position: absolute;
+      bottom: -20px;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 50%;
+      pointer-events: none;
+      animation: rise 8s infinite ease-in;
+    }
+
+    @keyframes rise {
+      0% {
+        transform: translateY(0) scale(1);
+        opacity: 0.6;
+      }
+      100% {
+        transform: translateY(-1000px) scale(1.5);
+        opacity: 0;
+      }
+    }
+
+    /* 波アニメーション */
+    .ocean-wave {
+      background: linear-gradient(90deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0.1) 100%);
+    }
+
+    /* 正解・不正解アニメーション */
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      70% { transform: scale(1.05); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    /* 揺れるアニメーション */
+    @keyframes swim {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(3deg); }
+    }
+    .animate-swim {
+      animation: swim 2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="relative overflow-x-hidden flex flex-col justify-between min-h-screen text-slate-800">
+
+  <!-- 泡の背景効果 -->
+  <div id="bubble-container" class="fixed inset-0 pointer-events-none z-0"></div>
+
+  <!-- メインコンテナ -->
+  <div class="relative z-10 max-w-2xl mx-auto w-full px-4 py-6 flex-grow flex flex-col justify-center">
+
+    <!-- ヘッダー -->
+    <header class="text-center mb-6">
+      <div class="inline-flex items-center gap-2 bg-sky-900/60 backdrop-blur-md border border-sky-400/30 text-sky-200 px-4 py-1.5 rounded-full text-sm mb-2 shadow-lg">
+        <i class="fa-solid font-waves"></i> 海の漢字マスターになろう！
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-wider font-kiwi drop-shadow-md flex items-center justify-center gap-3">
+        <span>🐟</span> お魚漢字100 クイズ <span>🐙</span>
+      </h1>
+    </header>
+
+    <!-- 画面1: スタート画面 -->
+    <div id="screen-start" class="bg-white/95 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-sky-200 text-center animate-pop">
+      <div class="text-6xl my-4 animate-swim inline-block">🐬</div>
+      <h2 class="text-2xl font-bold text-sky-900 mb-3">全100問の魚漢字に挑戦！</h2>
+      <p class="text-slate-600 mb-6 text-sm sm:text-base leading-relaxed">
+        「お魚漢字100」下敷きから出題！<br>
+        10秒以内に正しい読み方を選んでね。<br>
+        正解すると、その魚の楽しい由来が読めるよ！
+      </p>
+
+      <div class="space-y-3 max-w-md mx-auto">
+        <button onclick="startGame('challenge')" class="w-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-extrabold text-lg py-4 px-6 rounded-2xl shadow-lg transform transition active:scale-95 flex items-center justify-center gap-3">
+          <i class="fa-solid fa-trophy text-2xl"></i> 10問チャレンジ（スコア勝負）
+        </button>
+        <button onclick="startGame('endless')" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-extrabold text-lg py-4 px-6 rounded-2xl shadow-lg transform transition active:scale-95 flex items-center justify-center gap-3">
+          <i class="fa-solid fa-infinity text-2xl"></i> エンドレス（ミスするまで）
+        </button>
+        <button onclick="showBook()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-base py-3 px-6 rounded-2xl shadow transition active:scale-95 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-book-open"></i> お魚図鑑を見る（100種類）
+        </button>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <span>図鑑達成度: <strong id="start-book-count" class="text-sky-600 text-sm">0</strong> / 100種</span>
+        <span>音量: <button onclick="toggleMute()" id="btn-mute" class="text-slate-600 hover:text-sky-600"><i class="fa-solid fa-volume-high text-base"></i></button></span>
+      </div>
+    </div>
+
+    <!-- 画面2: クイズ画面 -->
+    <div id="screen-quiz" class="hidden bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-7 shadow-2xl border-4 border-sky-200">
+      
+      <!-- ステータスバー -->
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-200">
+        <div class="flex items-center gap-2">
+          <span id="quiz-mode-badge" class="bg-sky-100 text-sky-800 text-xs font-bold px-2.5 py-1 rounded-full">10問モード</span>
+          <span class="text-sm font-bold text-slate-600">第 <span id="current-q-num" class="text-lg text-sky-600">1</span> 問</span>
+        </div>
+        <div class="text-right">
+          <span class="text-xs text-slate-400 block">スコア</span>
+          <span id="score-display" class="text-xl font-black text-amber-500">0</span>
+        </div>
+      </div>
+
+      <!-- カウントダウン＆アクアリウムタイマー -->
+      <div class="mb-6">
+        <div class="flex justify-between items-center text-xs font-bold text-slate-500 mb-1">
+          <span><i class="fa-solid fa-stopwatch text-sky-500"></i> 制限時間</span>
+          <span id="timer-text" class="text-sky-600 font-mono text-base font-black">10.0秒</span>
+        </div>
+        <!-- タイマーレーン -->
+        <div class="relative w-full h-10 bg-slate-100 rounded-full border-2 border-sky-300 overflow-hidden shadow-inner flex items-center px-1">
+          <div id="timer-bar" class="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-sky-400 to-blue-500 transition-all duration-100 rounded-full opacity-30"></div>
+          
+          <!-- ゴールライン -->
+          <div class="absolute right-2 top-0 bottom-0 flex items-center text-amber-500 font-bold text-xs">
+            🏁
+          </div>
+
+          <!-- 動く海の生き物（タイマーカウンター） -->
+          <div id="runner-creature" class="absolute left-0 transition-all duration-100 text-2xl flex items-center justify-center z-10" style="transform: translateX(0%);">
+            🐢
+          </div>
+        </div>
+      </div>
+
+      <!-- クイズ出題エリア -->
+      <div class="text-center py-6 my-2 bg-gradient-to-b from-sky-50 to-blue-50 rounded-2xl border-2 border-sky-100 shadow-inner relative overflow-hidden">
+        <div class="text-xs text-sky-600 font-bold mb-1">この漢字の読み方は？</div>
+        <div id="kanji-display" class="text-6xl sm:text-7xl font-black font-kiwi text-slate-800 tracking-widest my-2 text-sky-950">
+          鮎並
+        </div>
+        <div id="category-hint" class="text-xs text-slate-400">魚介類</div>
+      </div>
+
+      <!-- 4択ボタン -->
+      <div id="options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+        <!-- JSでボタン動的生成 -->
+      </div>
+    </div>
+
+    <!-- 画面3: 正解/不正解モーダル（オーバーレイ） -->
+    <div id="modal-result" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+      <div class="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border-4 border-sky-300 text-center animate-pop relative overflow-hidden">
+        
+        <!-- 背景の演出演出マーク -->
+        <div id="modal-header-bg" class="py-3 -mx-6 -mt-6 mb-4 bg-emerald-500 text-white font-extrabold text-2xl flex items-center justify-center gap-2">
+          <span id="modal-status-icon">⭕</span> <span id="modal-status-title">大正解！</span>
+        </div>
+
+        <!-- 魚のイラスト & 名前 -->
+        <div class="flex items-center justify-center gap-4 my-2">
+          <div id="modal-fish-emoji" class="text-5xl p-3 bg-sky-50 rounded-2xl border border-sky-200">
+            🐟
+          </div>
+          <div class="text-left">
+            <div id="modal-fish-kanji" class="text-3xl font-black font-kiwi text-slate-800">鮎並</div>
+            <div id="modal-fish-reading" class="text-lg font-bold text-sky-600">あいなめ</div>
+          </div>
+        </div>
+
+        <!-- 由来・豆知識 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 my-4 text-left">
+          <div class="text-xs font-bold text-sky-700 mb-1 flex items-center gap-1">
+            <i class="fa-solid fa-lightbulb text-amber-500"></i> 由来・豆知識
+          </div>
+          <p id="modal-fish-desc" class="text-sm text-slate-700 leading-relaxed max-h-40 overflow-y-auto pr-1">
+            解説文がここに入ります。
+          </p>
+        </div>
+
+        <!-- ボタン -->
+        <button id="btn-next-q" onclick="nextQuestion()" class="w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-extrabold text-lg py-3.5 px-6 rounded-2xl shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+          次の問題へ <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 画面4: リザルト画面 -->
+    <div id="screen-result" class="hidden bg-white/95 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-sky-200 text-center animate-pop">
+      <div id="result-icon" class="text-6xl mb-2">🏆</div>
+      <h2 class="text-2xl font-black text-slate-800 mb-1">結果発表！</h2>
+      <p id="result-rank" class="text-sky-600 font-bold text-base mb-6">お魚漢字ハカセレベル</p>
+
+      <div class="bg-sky-50 border border-sky-100 rounded-2xl p-5 mb-6 max-w-md mx-auto grid grid-cols-2 gap-4">
+        <div>
+          <div class="text-xs text-slate-500">正解数</div>
+          <div class="text-3xl font-black text-sky-600"><span id="res-correct">0</span> <span class="text-sm font-normal">問</span></div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500">最終スコア</div>
+          <div class="text-3xl font-black text-amber-500" id="res-score">0</div>
+        </div>
+      </div>
+
+      <div class="space-y-3 max-w-md mx-auto">
+        <button onclick="startGame('challenge')" class="w-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-extrabold text-lg py-3.5 px-6 rounded-2xl shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-rotate-right"></i> もう一度挑戦する
+        </button>
+        <button onclick="showBook()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-base py-3.5 px-6 rounded-2xl shadow transition active:scale-95 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-book-open"></i> 図鑑で復習する
+        </button>
+        <button onclick="showStart()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-base py-3 px-6 rounded-2xl transition active:scale-95">
+          タイトルに戻る
+        </button>
+      </div>
+    </div>
+
+    <!-- 画面5: お魚図鑑画面 -->
+    <div id="screen-book" class="hidden bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-7 shadow-2xl border-4 border-sky-200">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-bold text-sky-900 flex items-center gap-2">
+          <i class="fa-solid fa-book-open text-emerald-500"></i> お魚漢字図鑑 (100種)
+        </h2>
+        <button onclick="showStart()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold py-1.5 px-3 rounded-xl transition">
+          <i class="fa-solid fa-xmark"></i> 閉じる
+        </button>
+      </div>
+
+      <!-- 検索・フィルターバー -->
+      <div class="flex gap-2 mb-4">
+        <div class="relative flex-grow">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-sm"></i>
+          <input type="text" id="book-search" oninput="renderBook()" placeholder="漢字や読みで検索..." class="w-full pl-9 pr-3 py-2 bg-slate-100 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-sky-500">
+        </div>
+      </div>
+
+      <!-- 図鑑グリッド -->
+      <div id="book-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[60vh] overflow-y-auto pr-1">
+        <!-- JSでカード生成 -->
+      </div>
+    </div>
+
+  </div>
+
+  <!-- フッター -->
+  <footer class="relative z-10 text-center py-4 text-xs text-sky-200/70">
+    お魚漢字100 クイズゲーム &copy; 2026
+  </footer>
+
+  <!-- JS処理 -->
+  <script>
+    // --- 100種類の魚漢字データ ---
+    const FISH_DATA = [
+      { id: 1, kanji: '鮎並', reading: 'あいなめ', desc: 'アイナメは「鮎の群れに似て非常に強暴」という説もあるが、鮎のように縄張りを持つ特徴があるため、この漢字が当てられたといわれている。', emoji: '🐟' },
+      { id: 2, kanji: '鶏魚', reading: 'いさき', desc: 'イサキの背ヒレがとげとげしく鶏のトサカに似ていることから、この漢字が当てられている。また「伊佐幾」「伊勢魚」とも書く。', emoji: '🐠' },
+      { id: 3, kanji: '親美姫', reading: 'おやびっちゃ', desc: '「美姫」とは小さな女の子のこと。オヤビッチャは体長19～20cmほどの小さな魚であり、親になっても可愛らしいことに由来する。', emoji: '🐠' },
+      { id: 4, kanji: '間八', reading: 'かんぱち', desc: 'カンパチは、正面から見ると頭と目の間に「八」のような模様が見える特徴があることから名付けられた。', emoji: '🐟' },
+      { id: 5, kanji: '氷下魚', reading: 'こまい', desc: 'コマイは、北海道の漁師が極寒の冬に氷の下の海に網を仕掛けたり穴を開けて釣ったりすることに由来する。', emoji: '🐟' },
+      { id: 6, kanji: '蜆', reading: 'しじみ', desc: '貝殻の模様が縮んで見えることや小さな貝であることに由来。「蜆」には「見え隠れする」という意味がある。', emoji: '🦪' },
+      { id: 7, kanji: '海象', reading: 'せいうち', desc: 'セイウチを昔「カイゾウ」と呼んでいたことや、陸上の象に似ていることから名付けられた。', emoji: '🦭' },
+      { id: 8, kanji: '鯰', reading: 'なまず', desc: 'ナマズはぬめりが多く粘る魚であることから、魚偏に念（粘る）を合わせた漢字が当てられた。', emoji: '🐟' },
+      { id: 9, kanji: '海星', reading: 'ひとで', desc: 'ヒトデの星の形に似た姿から「海に咲く星」という意味で「海星」と書く。「人手」とも書く。', emoji: '⭐' },
+      { id: 10, kanji: '鮪', reading: 'まぐろ', desc: '「鮪」の「有」は「円を描いて回転する」という意味を持ち、海中を大きく回遊している姿に由来する。', emoji: '🐟' },
+      { id: 11, kanji: '海豹', reading: 'あざらし', desc: '体に斑点（あざ）があることから命名。「豹」のような斑点模様を持つ海の生き物を意味する。', emoji: '🦭' },
+      { id: 12, kanji: '鰉', reading: 'いとう', desc: 'イトウは魚偏に「皇」と書き、その大きさと美しさのように際立つ性質からこの漢字が当てられた。', emoji: '🐟' },
+      { id: 13, kanji: '牡蠣', reading: 'かき', desc: '「牡」はオスを意味する。カキは雌雄同体でオス・メスの区別がつかず、すべてオスと考えられていたことに由来する。', emoji: '🦪' },
+      { id: 14, kanji: '鱚', reading: 'きす', desc: 'キスは食用として人気があり、釣れると「喜ぶ」魚であることから喜ぶに通じる「鱚」の字が使われた。', emoji: '🐟' },
+      { id: 15, kanji: '鮊', reading: 'ごり', desc: 'ゴリは川の底に身をひそめて休むように生きる特徴があるため、魚偏に「白」の字が付けられた国字。', emoji: '🐟' },
+      { id: 16, kanji: '柳葉魚', reading: 'ししゃも', desc: 'アイヌ語の「スス・ハム（柳の葉・魚）」が変化したもので、柳の葉が魚に変わったというアイヌ伝説に由来。', emoji: '🐟' },
+      { id: 17, kanji: '鯛', reading: 'たい', desc: '「鯛」の「周」は「平ら」「調和」を意味し、体形が平たくてバランスが良い魚であることに由来する説がある。', emoji: '🐟' },
+      { id: 18, kanji: '鰊', reading: 'にしん', desc: '松前藩では米の代わりにニシンを年貢として納めていたため、「松前藩の米」という意味で「鰊」の字を使用した。', emoji: '🐟' },
+      { id: 19, kanji: '姫魚', reading: 'ひめじ', desc: '口元にヒゲがあり、赤く華やかで美しく、姫のように見えることからこの漢字が当てられた。', emoji: '🐠' },
+      { id: 20, kanji: '鱒', reading: 'ます', desc: '「鱒」の「尊」は尊いを意味し、マスの体がすっと通ってすっきりしている様子に由来する。', emoji: '🐟' },
+      { id: 21, kanji: '鰺', reading: 'あじ', desc: '旧暦の3月に美味しく集まり、アジが最も美味しい季節を迎えることから魚へんに「参」が当てられた。', emoji: '🐟' },
+      { id: 22, kanji: '海豚', reading: 'いるか', desc: '豚に似た丸い体つきをしており、中国の漢字をそのまま輸入して「海の豚」と表された。', emoji: '🐬' },
+      { id: 23, kanji: '笠子', reading: 'かさご', desc: 'トゲの多い大きな頭が笠をかぶっているように見えることや、でこぼこした皮膚模様に由来する。', emoji: '🐠' },
+      { id: 24, kanji: '銀宝', reading: 'ぎんぽ', desc: 'ギンポの体型や銀色の腹部が、江戸時代の通貨である「銀貨」に似ていることから名付けられた。', emoji: '🐟' },
+      { id: 25, kanji: '鮭', reading: 'さけ', desc: '「圭」は身の整った三角の形を意味し、サケの身が綺麗に割れることや秋に身が引き締まることに由来する。', emoji: '🐟' },
+      { id: 26, kanji: '蝦蛄', reading: 'しゃこ', desc: '「蝦」はエビ、「蛄」はサソリ等を意味する。硬い甲羅に覆われ、茹でるとエビのように赤くなる甲殻類。', emoji: '🦐' },
+      { id: 27, kanji: '蛸', reading: 'たこ', desc: '「蛸」には蜘蛛（クモ）の意味があり、タコと同じく8本の足を持つクモに似ていることに由来する。', emoji: '🐙' },
+      { id: 28, kanji: '眠鱶', reading: 'ねむりぶか', desc: '昼間は海底でじっとして動かず眠っているように見えることから「眠る深海鮫（フカ）」と書く。', emoji: '🦈' },
+      { id: 29, kanji: '鮃', reading: 'ひらめ', desc: '「平」は平たい体を表す。目が左側に偏っている特徴がある。「平目」とも書く。', emoji: '🐟' },
+      { id: 30, kanji: '馬刀貝', reading: 'まてがい', desc: '形状が馬の刀（鞘）に似ていることや、真っ直ぐ伸ばした細長い形状で素早く穴を掘ることに由来する。', emoji: '🦪' },
+      { id: 31, kanji: '海驢', reading: 'あしか', desc: '「驢」はロバのことで、アシカの頭部がロバに似ていることから「海のロバ」の意味で使われた。', emoji: '🦭' },
+      { id: 32, kanji: '鰯', reading: 'いわし', desc: '陸に揚げるとすぐに死んでしまうことや、他の大型魚にすぐ食べられてしまう「弱い魚」であることに由来。', emoji: '🐟' },
+      { id: 33, kanji: '鰍', reading: 'かじか', desc: 'カジカの顔を思わせる秋に美味しくなることや、産卵期が秋であることから日本独自で当てられた漢字。', emoji: '🐟' },
+      { id: 34, kanji: '九絵', reading: 'くえ', desc: 'クエは成長するにつれて体の模様が9回変化することから「九絵」と書く。', emoji: '🐟' },
+      { id: 35, kanji: '栄螺', reading: 'さざえ', desc: '「栄」は小さな突起、「螺」は渦巻き状の貝を意味し、殻に突起があり渦を巻いていることに由来する。', emoji: '🐚' },
+      { id: 36, kanji: '鯱', reading: 'しゃち', desc: 'シャチは大きな体と高い泳ぎの能力を持ち、海の王者として君臨することから魚へんに「虎」と書く。', emoji: '🐋' },
+      { id: 37, 太刀魚: '太刀魚', reading: 'たちうお', desc: '刀のように細長く銀色に輝く体型から名付けられた。立って泳ぐ習性から「立魚」とも書く。', emoji: '🐟' },
+      { id: 38, kanji: '沙魚', reading: 'はぜ', desc: '「沙」は砂の意味。ハゼが砂底を棲み処としており、細かな模様が砂地に馴染むことに由来する。', emoji: '🐟' },
+      { id: 39, kanji: '河豚', reading: 'ふぐ', desc: '中国の河川にすむフグが知られており、丸く膨らんでブーブーと豚のような鳴き声を出すことに由来。', emoji: '🐡' },
+      { id: 40, kanji: '翻車魚', reading: 'まんぼう', desc: '「翻車」とは水車を回す車輪のこと。マンボウの丸い姿が車輪に似ていることから名付けられた。', emoji: '🐠' },
+      { id: 41, kanji: '海鰻', reading: 'あなご', desc: '穴に潜む習性から「穴子」と書くが、中国では海にすむウナギという意味で「海鰻」と書く。', emoji: '🐟' },
+      { id: 42, kanji: '岩魚', reading: 'いわな', desc: '山奥の非常に清らかな渓流の岩間にすむことから「岩の魚」という意味で「岩魚」と書く。', emoji: '🐟' },
+      { id: 43, kanji: '梶木', reading: 'かじき', desc: 'カジキの尖った嘴は鋭く強力で、船の舵木（かじき）を突き通すほどの威力を持つことに由来。', emoji: '🐟' },
+      { id: 44, kanji: '鯨', reading: 'くじら', desc: '「京」は巨大な数の単位であり、クジラが非常に大きな魚（動物）であることから魚偏に「京」と書く。', emoji: '🐋' },
+      { id: 45, kanji: '鯖', reading: 'さば', desc: 'サバの表面の模様が青く濃く見えることから、魚へんに「青」の文字が当てられた。', emoji: '🐟' },
+      { id: 46, kanji: '鮊', reading: 'しらうお', desc: '体が透き通っており「白魚」と書かれるが、魚へんに「白」の字で「鮊」とも書く。', emoji: '🐟' },
+      { id: 47, kanji: '海馬', reading: 'たつのおとしご', desc: '頭部が馬に似ており、中国で「海馬」と書かれたことから名付けられた。', emoji: '海馬' ? '🦑' : '🐠', emoji:'🐠' },
+      { id: 48, kanji: '鰰', reading: 'はたはた', desc: '雷（ハタハタ神）が鳴る冬の季節に獲れることから雷神の「神」の字が当てられた。', emoji: '🐟' },
+      { id: 49, kanji: '鮒', reading: 'ふな', desc: 'フナは集団で行動する魚であることから、魚へんに「付」の字が当てられ、身が集まる魚という意味。', emoji: '🐟' },
+      { id: 50, kanji: '麦葵', reading: 'むぎつき', desc: 'ムギツキが秋の初めや麦の収穫時期に多く見られることや、群れて獲れることに由来する。', emoji: '🐟' },
+      { id: 51, kanji: '鮇', reading: 'あめのうお', desc: '「あめ」という字には先端の丸い飴の意味があり、アメノウオの丸みを帯びた体型を表している。', emoji: '🐟' },
+      { id: 52, kanji: '鰻', reading: 'うなぎ', desc: 'ウナギの「鰻」という字は、体が長くヌルヌルして掴みにくい様子を表している説がある。', emoji: '🐟' },
+      { id: 53, kanji: '鰹', reading: 'かつお', desc: '熱を加えると身が堅く引き締まるため昔は「堅魚」と書かれていたが、後に魚偏に堅を合わせた「鰹」に変化。', emoji: '🐟' },
+      { id: 54, kanji: '隈魚', reading: 'くまのみ', desc: 'クマノミは目や体に歌舞伎の隈取りのような模様があることから「隈魚」と書く。', emoji: '🐠' },
+      { id: 55, kanji: '鮫', reading: 'さめ', desc: 'サバのように体がしなやかで、上下の歯を交互に交差（交）させて噛みつくことなどに由来。', emoji: '🦈' },
+      { id: 56, kanji: '素魚', reading: 'しろうお', desc: '体が透明で透き通っており、素朴で飾り気のない姿から「素魚」と書く。', emoji: '🐟' },
+      { id: 57, kanji: '田諸子', reading: 'たもろこ', desc: '田んぼや小川に生息し、春になると産卵のために田んぼへ入ってくることから「田諸子」と名付けられた。', emoji: '🐟' },
+      { id: 58, kanji: '蛤', reading: 'はまぐり', desc: '浜辺にある栗のような形の貝であることから「浜栗」＝「蛤」となった。', emoji: '🦪' },
+      { id: 59, kanji: '鰤', reading: 'ぶり', desc: 'ブリは師走（12月）に脂が乗って最も美味しくなることから「師」の字を当てて「鰤」となった。', emoji: '🐟' },
+      { id: 60, kanji: '鰁', reading: 'むつ', desc: 'ムツは肉厚で脂の乗った魚であることから魚へんに「完」が当てられた。脂っこいことを言う「むつこい」が語源とも。', emoji: '🐟' },
+      { id: 61, kanji: '鮎', reading: 'あゆ', desc: '縄張り意識が強い鮎を昔の神占いに使用したことに由来し、「占」の字を合わせた「鮎」が使われた。', emoji: '🐟' },
+      { id: 62, kanji: '海胆', reading: 'うに', desc: 'ウニの食用部分が動物の肝臓（胆）に似ていることから「胆」の字が当てられている。', emoji: '🦔' },
+      { id: 63, kanji: '蟹', reading: 'かに', desc: '「蟹」の字は脱皮して甲羅が脱げる（解ける）「虫」を意味し、脱皮して成長するカニの生態を表す。', emoji: '🦀' },
+      { id: 64, kanji: '海月', reading: 'くらげ', desc: 'ゼラチン質で透明な体を持ち、海中に浮かぶ美しい月のように見えたことから「海月」と書く。', emoji: '🪼' },
+      { id: 65, kanji: '針魚', reading: 'さより', desc: 'サヨリは細長い体をしており、下顎が針のように尖った嘴を持っていることから「針魚」と書く。', emoji: '🐟' },
+      { id: 66, kanji: '白愚痴', reading: 'しろぐち', desc: '浮き袋を震わせて「グーグー」と音を発する。その姿がまるで愚痴を言っているように聞こえることに由来。', emoji: '🐟' },
+      { id: 67, kanji: '鱈', reading: 'たら', desc: '初冬の雪が降る季節に捕れ、身が雪のように白いことから魚偏に「雪」を合わせて「鱈」となった。', emoji: '🐟' },
+      { id: 68, kanji: '鱧', reading: 'はも', desc: 'ハモは生命力が強く食いつく（はむ）ことから名がつき、豊かで美味しい魚という意味を込めて「鱧」と書く。', emoji: '🐟' },
+      { id: 69, kanji: '竹麦魚', reading: 'ほうぼう', desc: '竹の筒のような硬い頭を持ち、麦の収穫期（初夏）に美味しくなることから「竹麦魚」と書く。', emoji: '🐟' },
+      { id: 70, kanji: '目高', reading: 'めだか', desc: '体に対して目が大きく、頭部の上部の高い位置に目が付いていることから「目高」と書く。', emoji: '🐟' },
+      { id: 71, kanji: '鮑', reading: 'あわび', desc: 'アワビの貝殻が片側だけにあり、身を包むような形をしていることから「包む魚」＝「鮑」となった。', emoji: '🦪' },
+      { id: 72, kanji: '海鷂魚', reading: 'えい', desc: '「鷂」はタカの仲間のハイタカのこと。エイが大きな胸ヒレを広げて泳ぐ姿がハイタカに似ていることに由来。', emoji: '🪼' },
+      { id: 73, kanji: '鎌柄', reading: 'かまつか', desc: 'カマツカは、頭部から口元にかけての形状が「鎌の柄（え）」に似ていることから名付けられた。', emoji: '🐟' },
+      { id: 74, kanji: '鯉', reading: 'こい', desc: 'ウロコに規則正しい模様（筋）が36個あり「三十六鱗」と呼ばれた。筋道（里）のある魚という意味。', emoji: '🐟' },
+      { id: 75, kanji: '鰆', reading: 'さわら', desc: 'サワラは春に産卵のため沿岸に寄ってくるため、春を告げる代表的な魚として「春」の字がつけられた。', emoji: '🐟' },
+      { id: 76, kanji: '佐渡鱈', reading: 'すけとうだら', desc: 'スケトウダラは佐渡沖で多く獲れたことや、漁を助ける（スケ）鱈であるという説から「佐渡鱈」と書く。', emoji: '🐟' },
+      { id: 77, kanji: '土穿', reading: 'つちはぜり', desc: '砂地や泥地に穴を掘って生活する。穴を掘ることを「穿（うが）つ」と言い「土を穿つハゼ」の意味。', emoji: '🐟' },
+      { id: 78, kanji: '鮠', reading: 'はや', desc: 'ハヤは泳ぐのが非常に速い魚であり、人間に捕まらない「速い魚」＝「鮠」という漢字が当てられた。', emoji: '🐟' },
+      { id: 79, kanji: '海扇', reading: 'ほたて', desc: 'ホタテガイの殻の形状が、開いた扇（おうぎ）の形に似ていることから「海扇」と書く。', emoji: '🦪' },
+      { id: 80, kanji: '山女', reading: 'やまめ', desc: '山奥の綺麗な渓流に棲み外観が美しいことから、「山の中に棲む美しい乙女」に例えて「山女」と書く。', emoji: '🐟' },
+      { id: 81, kanji: '鮟鱇', reading: 'あんこう', desc: '「鮟」と「鱇」は愚鈍という意味を含み、あまり動かず愚鈍に見える様子や音の響きから名付けられた。', emoji: '🐡' },
+      { id: 82, kanji: '海老', reading: 'えび', desc: 'エビは長いヒゲを生やし、腰が曲がった姿が老人に似ていることから「海の老人」＝「海老」と書く。', emoji: '🦐' },
+      { id: 83, kanji: '蝶', reading: 'かれい', desc: 'カレイの平たくて葉っぱのような体型を表し、「葉」に通じる「蝶」という字が使われている説がある。', emoji: '🐟' },
+      { id: 84, kanji: '鯒', reading: 'こち', desc: 'コチは頭部がゴツゴツと骨ばっており、東風（こち）の吹く初夏に美味しくなることから「鯒」と書く。', emoji: '🐟' },
+      { id: 85, kanji: '秋刀魚', reading: 'さんま', desc: '秋が旬で、刀のような形をした銀色の魚という意味が込められた漢字。', emoji: '🐟' },
+      { id: 86, kanji: '鱸', reading: 'すずき', desc: 'スズキは身が清々しい（スズム）ことや、頭部がすり減った形状（盧）をしていることに由来する。', emoji: '🐟' },
+      { id: 87, kanji: '泥鰌', reading: 'どじょう', desc: '泥の中に潜んで生息する魚という意味を込めて「泥鰌」と表された。', emoji: '🐟' },
+      { id: 88, kanji: '柊魚', reading: 'ひいらぎ', desc: 'ヒイラギの背ヒレの鋭い棘が、植物のヒイラギの葉の棘に似ていることから名付けられた。', emoji: '🐟' },
+      { id: 89, kanji: '𩸽', reading: 'ほっけ', desc: 'ホッケは北方で獲れる魚であり、「北の青い魚」という意味から魚へんに花（𩸽）という国字が作られた。', emoji: '🐟' },
+      { id: 90, kanji: '海獺', reading: 'らっこ', desc: '「獺」はカワウソのこと。ラッコはアイヌ語由来で、カワウソの仲間で海に生息することから「海獺」と書く。', emoji: '🦦' },
+      { id: 91, kanji: '烏賊', reading: 'いか', desc: 'イカが死んだふりをして浮かび、油断して近づいたカラス（烏）を捕食するという伝承から「烏の賊」＝「烏賊」。', emoji: '🦑' },
+      { id: 92, kanji: '鬼虎魚', reading: 'おにおこぜ', desc: '背ヒレに強力な毒棘を持ち、顔つきが鬼のように不気味で異形であることから「鬼虎魚」と書く。', emoji: '🐠' },
+      { id: 93, kanji: '皮剥', reading: 'かわはぎ', desc: '調理する際に厚い皮を手で簡単にペロリと剥がすことができることから名付けられた。', emoji: '🐠' },
+      { id: 94, kanji: '鮗', reading: 'このしろ', desc: 'コノシロは冬の季節に脂が乗って最も美味しくなる魚であるため、魚へんに「冬」を合わせた「鮗」となった。', emoji: '🐟' },
+      { id: 95, kanji: '鱪', reading: 'しいら', desc: 'シイラは夏の暑い時期に美味しくなる魚であるため、魚へんに「暑」を合わせた漢字が使用される。', emoji: '🐟' },
+      { id: 96, kanji: '鯣烏賊', reading: 'するめいか', desc: '干して「スルメ」にする代表的なイカで、干す際に身を広げる様子が「鯣」の漢字に似ていることに由来。', emoji: '🦑' },
+      { id: 97, kanji: '海鼠', reading: 'なまこ', desc: '海に生息し、形がネズミに似ていることや、夜間に海中を這い回る様子から「海の鼠」＝「海鼠」。', emoji: '🐛' },
+      { id: 98, kanji: '鯒', reading: 'ひがれい', desc: '東日本〜日本海側でセヒガイ等を好んで捕食することからこの漢字が使われた。', emoji: '🐟' },
+      { id: 99, kanji: '鯔', reading: 'ぼら', desc: 'ボラは成長によって名前が変わる出世魚。「鯔」の漢字は水面を素早く威勢よく跳ね上がる様子を表す。', emoji: '🐟' },
+      { id: 100, kanji: '公魚', reading: 'わかさぎ', desc: '常陸国麻生藩が将軍家斉にワカサギを献上した際、将軍家御用（公儀）の魚として認められたことから「公魚」。', emoji: '🐟' }
+    ];
+
+    // ランダム動く生き物絵文字リスト（タイマー用）
+    const RUNNER_CREATURES = ['🐢', '🦀', '🐙', '🐬', '🐡', '🦈', '🦑', '🦦', '🦭', '🦞', '🦐'];
+
+    // --- Web Audio API 効果音 ---
+    class SoundManager {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+      }
+      playCorrect() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(659.25, now); // E5
+        osc.frequency.setValueAtTime(880.00, now + 0.12); // A5
+        
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        
+        osc.start(now);
+        osc.stop(now + 0.4);
+      }
+      playWrong() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.setValueAtTime(200, now + 0.15);
+        
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        
+        osc.start(now);
+        osc.stop(now + 0.35);
+      }
+      playClick() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+    }
+
+    const sound = new SoundManager();
+
+    // --- ゲーム状態管理 ---
+    let currentMode = 'challenge'; // 'challenge' | 'endless'
+    let currentQIndex = 0;
+    let score = 0;
+    let correctCount = 0;
+    let totalQuestions = 10;
+    let currentFish = null;
+    let quizList = [];
+    let learnedFishIds = new Set(JSON.parse(localStorage.getItem('osakana_get_ids') || '[]'));
+
+    // タイマー変数
+    let timeLeft = 10.0;
+    let timerInterval = null;
+    const TIME_LIMIT = 10.0;
+
+    // 初期化
+    window.onload = () => {
+      createBubbles();
+      updateBookCountDisplay();
+    };
+
+    function toggleMute() {
+      sound.muted = !sound.muted;
+      document.getElementById('btn-mute').innerHTML = sound.muted 
+        ? '<i class="fa-solid fa-volume-xmark text-red-400"></i>' 
+        : '<i class="fa-solid fa-volume-high text-sky-600"></i>';
+    }
+
+    // 泡背景アニメーションの自動生成
+    function createBubbles() {
+      const container = document.getElementById('bubble-container');
+      for (let i = 0; i < 15; i++) {
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        const size = Math.random() * 20 + 10;
+        bubble.style.width = `${size}px`;
+        bubble.style.height = `${size}px`;
+        bubble.style.left = `${Math.random() * 100}%`;
+        bubble.style.animationDelay = `${Math.random() * 8}s`;
+        bubble.style.animationDuration = `${Math.random() * 5 + 5}s`;
+        container.appendChild(bubble);
+      }
+    }
+
+    // 画面切り替え関数
+    function showScreen(screenId) {
+      ['screen-start', 'screen-quiz', 'screen-result', 'screen-book'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(screenId).classList.remove('hidden');
+    }
+
+    function showStart() {
+      clearInterval(timerInterval);
+      updateBookCountDisplay();
+      showScreen('screen-start');
+    }
+
+    // ゲーム開始
+    function startGame(mode) {
+      sound.playClick();
+      currentMode = mode;
+      score = 0;
+      correctCount = 0;
+      currentQIndex = 0;
+      
+      // 全100からシャッフルして問題リスト作成
+      quizList = [...FISH_DATA].sort(() => Math.random() - 0.5);
+
+      document.getElementById('score-display').innerText = score;
+      document.getElementById('quiz-mode-badge').innerText = mode === 'challenge' ? '10問チャレンジ' : 'エンドレス';
+
+      showScreen('screen-quiz');
+      loadQuestion();
+    }
+
+    // 問題の読み込み
+    function loadQuestion() {
+      clearInterval(timerInterval);
+
+      if (currentMode === 'challenge' && currentQIndex >= 10) {
+        finishGame();
+        return;
+      }
+      if (currentQIndex >= quizList.length) {
+        // 全問題走破時シャッフルして続行
+        quizList = [...FISH_DATA].sort(() => Math.random() - 0.5);
+      }
+
+      currentFish = quizList[currentQIndex];
+      document.getElementById('current-q-num').innerText = currentQIndex + 1;
+      document.getElementById('kanji-display').innerText = currentFish.kanji;
+
+      // ランダムタイマーランナー（生き物）
+      const creature = RUNNER_CREATURES[Math.floor(Math.random() * RUNNER_CREATURES.length)];
+      document.getElementById('runner-creature').innerText = creature;
+
+      // 4択選択肢の生成
+      const options = generateOptions(currentFish);
+      const container = document.getElementById('options-container');
+      container.innerHTML = '';
+
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = "bg-white hover:bg-sky-50 border-2 border-sky-200 hover:border-sky-400 text-slate-800 font-bold text-lg py-3.5 px-4 rounded-2xl shadow transition transform active:scale-95 text-center flex items-center justify-center gap-2";
+        btn.onclick = () => checkAnswer(opt, btn);
+        btn.innerHTML = `<span>${opt}</span>`;
+        container.appendChild(btn);
+      });
+
+      // タイマーリセット＆スタート
+      startTimer();
+    }
+
+    // ダミー読み方を含めた4択作成
+    function generateOptions(correctItem) {
+      const opts = [correctItem.reading];
+      const otherReadings = FISH_DATA
+        .map(f => f.reading)
+        .filter(r => r !== correctItem.reading);
+
+      // ダミーから重複なしで3つ選択
+      const shuffledOthers = otherReadings.sort(() => Math.random() - 0.5);
+      for (let i = 0; i < 3; i++) {
+        opts.push(shuffledOthers[i]);
+      }
+      return opts.sort(() => Math.random() - 0.5);
+    }
+
+    // 10秒タイマー処理
+    function startTimer() {
+      timeLeft = TIME_LIMIT;
+      updateTimerUI();
+
+      const startTime = Date.now();
+      timerInterval = setInterval(() => {
+        const elapsed = (Date.now() - startTime) / 1000;
+        timeLeft = Math.max(0, TIME_LIMIT - elapsed);
+        updateTimerUI();
+
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          onTimeOut();
+        }
+      }, 50);
+    }
+
+    function updateTimerUI() {
+      const textEl = document.getElementById('timer-text');
+      const barEl = document.getElementById('timer-bar');
+      const runnerEl = document.getElementById('runner-creature');
+
+      textEl.innerText = `${timeLeft.toFixed(1)}秒`;
+
+      const progressPercent = Math.min(100, Math.max(0, ((TIME_LIMIT - timeLeft) / TIME_LIMIT) * 100));
+      
+      // 生き物の位置（0%から90%の位置へ移動）
+      runnerEl.style.left = `calc(${progressPercent * 0.88}% + 4px)`;
+
+      // 残り時間による色変化・焦り演出
+      if (timeLeft < 3.0) {
+        textEl.className = "text-rose-600 font-mono text-base font-black animate-pulse";
+        barEl.className = "absolute left-0 top-0 bottom-0 bg-gradient-to-r from-rose-400 to-red-500 transition-all duration-100 rounded-full opacity-50";
+      } else {
+        textEl.className = "text-sky-600 font-mono text-base font-black";
+        barEl.className = "absolute left-0 top-0 bottom-0 bg-gradient-to-r from-sky-400 to-blue-500 transition-all duration-100 rounded-full opacity-30";
+      }
+    }
+
+    // 判定：解答選択
+    function checkAnswer(selectedReading, btnElement) {
+      clearInterval(timerInterval);
+
+      const isCorrect = (selectedReading === currentFish.reading);
+
+      if (isCorrect) {
+        sound.playCorrect();
+        btnElement.classList.remove('bg-white', 'border-sky-200');
+        btnElement.classList.add('bg-emerald-500', 'text-white', 'border-emerald-600');
+
+        // スコア加算（残り時間が速いほど高得点）
+        const addScore = Math.round(100 + timeLeft * 20);
+        score += addScore;
+        correctCount++;
+
+        // 図鑑データ記録
+        learnedFishIds.add(currentFish.id);
+        localStorage.setItem('osakana_get_ids', JSON.stringify(Array.from(learnedFishIds)));
+
+        document.getElementById('score-display').innerText = score;
+        showResultModal(true, addScore);
+      } else {
+        sound.playWrong();
+        btnElement.classList.remove('bg-white', 'border-sky-200');
+        btnElement.classList.add('bg-rose-500', 'text-white', 'border-rose-600');
+        
+        showResultModal(false, 0);
+      }
+    }
+
+    // タイムアウト
+    function onTimeOut() {
+      sound.playWrong();
+      showResultModal(false, 0, true);
+    }
+
+    // 結果モーダル（解説ダイアログ）の表示
+    function showResultModal(isCorrect, gainedScore, isTimeout = false) {
+      const modal = document.getElementById('modal-result');
+      const headerBg = document.getElementById('modal-header-bg');
+      const statusIcon = document.getElementById('modal-status-icon');
+      const statusTitle = document.getElementById('modal-status-title');
+
+      if (isCorrect) {
+        headerBg.className = "py-3 -mx-6 -mt-6 mb-4 bg-emerald-500 text-white font-extrabold text-2xl flex items-center justify-center gap-2";
+        statusIcon.innerText = "⭕";
+        statusTitle.innerText = `大正解！ (+${gainedScore}pt)`;
+      } else if (isTimeout) {
+        headerBg.className = "py-3 -mx-6 -mt-6 mb-4 bg-amber-500 text-white font-extrabold text-2xl flex items-center justify-center gap-2";
+        statusIcon.innerText = "⏰";
+        statusTitle.innerText = "時間切れ！";
+      } else {
+        headerBg.className = "py-3 -mx-6 -mt-6 mb-4 bg-rose-500 text-white font-extrabold text-2xl flex items-center justify-center gap-2";
+        statusIcon.innerText = "❌";
+        statusTitle.innerText = "ざんねん！";
+      }
+
+      document.getElementById('modal-fish-emoji').innerText = currentFish.emoji;
+      document.getElementById('modal-fish-kanji').innerText = currentFish.kanji;
+      document.getElementById('modal-fish-reading').innerText = currentFish.reading;
+      document.getElementById('modal-fish-desc').innerText = currentFish.desc;
+
+      const nextBtn = document.getElementById('btn-next-q');
+      if (currentMode === 'endless' && !isCorrect) {
+        nextBtn.innerHTML = `結果画面へ進む <i class="fa-solid fa-flag-checkered"></i>`;
+      } else {
+        nextBtn.innerHTML = `次の問題へ <i class="fa-solid fa-arrow-right"></i>`;
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    // 次のクイズへ進行
+    function nextQuestion() {
+      sound.playClick();
+      document.getElementById('modal-result').classList.add('hidden');
+
+      if (currentMode === 'endless' && document.getElementById('modal-status-icon').innerText === '❌') {
+        finishGame();
+        return;
+      }
+
+      currentQIndex++;
+      loadQuestion();
+    }
+
+    // ゲーム終了（リザルト）
+    function finishGame() {
+      clearInterval(timerInterval);
+
+      document.getElementById('res-correct').innerText = correctCount;
+      document.getElementById('res-score').innerText = score;
+
+      // 称号判定
+      const rankEl = document.getElementById('result-rank');
+      const iconEl = document.getElementById('result-icon');
+
+      if (correctCount >= 10) {
+        rankEl.innerText = "🏆 伝説のお魚漢字博士！全問正解！";
+        iconEl.innerText = "👑";
+      } else if (correctCount >= 7) {
+        rankEl.innerText = "🐟 お魚漢字マスターレベル！すごい！";
+        iconEl.innerText = "🐠";
+      } else if (correctCount >= 4) {
+        rankEl.innerText = "🦀 お魚漢字見習いレベル！あと少し！";
+        iconEl.innerText = "🦀";
+      } else {
+        rankEl.innerText = "🌱 ひよこ魚類学者！また挑戦してね";
+        iconEl.innerText = "🐣";
+      }
+
+      showScreen('screen-result');
+    }
+
+    // --- お魚図鑑機能 ---
+    function updateBookCountDisplay() {
+      document.getElementById('start-book-count').innerText = learnedFishIds.size;
+    }
+
+    function showBook() {
+      sound.playClick();
+      renderBook();
+      showScreen('screen-book');
+    }
+
+    function renderBook() {
+      const searchVal = document.getElementById('book-search').value.trim().toLowerCase();
+      const grid = document.getElementById('book-grid');
+      grid.innerHTML = '';
+
+      const filtered = FISH_DATA.filter(f => 
+        f.kanji.includes(searchVal) || f.reading.includes(searchVal)
+      );
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center text-slate-400 py-8">見つかりませんでした</div>`;
+        return;
+      }
+
+      filtered.forEach(fish => {
+        const isGet = learnedFishIds.has(fish.id);
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-2xl border text-left cursor-pointer transition transform hover:scale-102 flex flex-col justify-between ${
+          isGet ? 'bg-sky-50/80 border-sky-300 shadow-sm' : 'bg-slate-50 border-slate-200 opacity-80'
+        }`;
+        
+        card.onclick = () => {
+          currentFish = fish;
+          showResultModal(true, 0);
+          document.getElementById('modal-header-bg').className = "py-3 -mx-6 -mt-6 mb-4 bg-sky-600 text-white font-extrabold text-2xl flex items-center justify-center gap-2";
+          document.getElementById('modal-status-icon').innerText = "📘";
+          document.getElementById('modal-status-title').innerText = "図鑑解説";
+          document.getElementById('btn-next-q').innerHTML = "閉じる";
+        };
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="text-slate-400 font-mono">No.${fish.id}</span>
+              ${isGet ? '<span class="bg-emerald-100 text-emerald-700 font-bold px-1.5 py-0.5 rounded-full text-[10px]">発見!</span>' : ''}
+            </div>
+            <div class="text-2xl font-black font-kiwi text-slate-800">${fish.kanji}</div>
+            <div class="text-xs text-sky-600 font-bold">${fish.reading}</div>
+          </div>
+          <div class="text-right text-2xl mt-1">${fish.emoji}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>
