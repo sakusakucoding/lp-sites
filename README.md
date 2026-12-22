@@ -6,7 +6,8 @@
 |---|---|---|
 | `kanko/` | ニッポン観光ランキング | `kanko`（Root Directory = `kanko`） |
 | `zukan/` | 日本の爬虫類・両生類図鑑 | `zukan`（Root Directory = `zukan`） |
-| `yarukoto/` | 娘のやることカレンダー（Next.js） | `yarukoto`（Root Directory = `yarukoto`）https://yarukoto-satoshisakuma-1286.vercel.app |
+| `yarukoto/` | 娘のやることカレンダー（Next.js） | `yarukoto`（Root Directory = `yarukoto`）・[公開ページ](https://yarukoto-satoshisakuma-1286.vercel.app) |
+| `compass/` | こどもの好き・特性コンパス（家族用。Gemini API、`noindex`＋合言葉） | `compass`（Root Directory = `compass`。手順は `compass/README.md`） |
 
 `kanko`・`zukan`・`yarukoto` は Supabase プロジェクト `kanko` を使っています（公開用キーのみ。`yarukoto` のテーブルは `ykc_` 始まり、詳しくは `yarukoto/README.md`）。`.github/workflows/supabase-keepalive.yml` が無料プランの自動一時停止を防ぐため、3日おきに軽い読み取りをします。
 

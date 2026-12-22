@@ -8,6 +8,15 @@ export const CAT_KID: Record<Category, string> = { help: "家のお手伝い", l
 
 export type Role = "parent" | "child";
 
+/** 子ども（ページの単位）。points=ポイント制（3種類）、simple=ポイントなし（家のお手伝い・やってみようの2種類。花丸の日は貯金箱にお金が入る） */
+export type KidKind = "points" | "simple";
+export type Kid = { id: string; name: string; kind: KidKind; daily_yen: number; sort: number };
+
+/** その子どもに使うやることの種類（DB の ykc_private.kid_cats と同じ） */
+export function catsOf(kind: KidKind): Category[] {
+  return kind === "simple" ? ["help", "try"] : CATS;
+}
+
 export type Me = {
   user_id: string;
   email: string;
@@ -22,6 +31,7 @@ export type Me = {
 
 export type Task = {
   id: string;
+  kid_id: string;
   name: string;
   category: Category;
   points: number;
@@ -35,6 +45,7 @@ export type Task = {
 export type CheckStatus = "applied" | "approved";
 export type Check = {
   task_id: string;
+  kid_id: string;
   date: string;
   category: Category;
   points: number;
@@ -42,7 +53,7 @@ export type Check = {
   checked_at: string;
 };
 
-export type DayResult = { date: string; manual: boolean; achieved_at: string };
+export type DayResult = { kid_id: string; date: string; manual: boolean; achieved_at: string };
 
 export type Comment = {
   id: string;
@@ -68,9 +79,22 @@ export type Redemption = {
   decided_at: string | null;
 };
 
-export type BonusPlay = { date: string; points: number; finished_at: string | null };
+export type BonusPlay = { kid_id: string; date: string; points: number; finished_at: string | null };
 
 export type Points = { earned: number; bonus?: number; pending: number; spent: number; reserved: number; balance: number; available: number };
+
+/** 貯金箱の集計（円）。earned=入った累積、spent=払い出し済み、reserved=申請中、balance=いまの残高、available=申請に使える額 */
+export type PiggySummary = { earned: number; spent: number; reserved: number; balance: number; available: number };
+export type PiggyWithdrawal = {
+  id: string;
+  kid_id: string;
+  amount: number;
+  status: RedemptionStatus;
+  requested_by: string;
+  requested_at: string;
+  decided_at: string | null;
+};
+export const EMPTY_PIGGY: PiggySummary = { earned: 0, spent: 0, reserved: 0, balance: 0, available: 0 };
 
 export type Member = { email: string; role: Role; display_name: string };
 
@@ -86,7 +110,21 @@ export type Snapshot = {
   redemptions: Redemption[];
   points: Points;
   members: Member[];
+  kids: Kid[]; // 子ども（ページ）の一覧。最初の子どもが先頭
+  piggy: Record<string, PiggySummary>; // 子どもごとの貯金箱（累積・払い出し・残高）
+  piggyReqs: PiggyWithdrawal[]; // 貯金箱の払い戻し申請（新しい順）
 };
+
+/** 1人の子どものページとして見せる画面データ（やること・チェック・花丸・ボーナスをその子の分だけにする） */
+export function forKid(snap: Snapshot, kidId: string): Snapshot {
+  return {
+    ...snap,
+    tasks: snap.tasks.filter((t) => t.kid_id === kidId),
+    checks: snap.checks.filter((c) => c.kid_id === kidId),
+    results: snap.results.filter((r) => r.kid_id === kidId),
+    bonus: snap.bonus.filter((b) => b.kid_id === kidId),
+  };
+}
 
 /** 親として操作できるか（親のアカウント、または PIN で切り替え中） */
 export function isParentMode(me: Me, now = Date.now()) {

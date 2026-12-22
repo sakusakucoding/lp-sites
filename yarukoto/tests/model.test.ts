@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addDays, addMonths, daysInMonth, isDate, jstToday, weekday, scheduled, dayTasks, meetsCondition, achieved, gameOK, bonusDate,
-  isParentMode, type Task, type Check, type Me,
+  isParentMode, forKid, catsOf, type Snapshot, type Task, type Check, type Me,
 } from "../src/lib/model.ts";
 
 test("日本時間の0時で日付が変わる（猶予なし）", () => {
@@ -27,10 +27,10 @@ test("日付の計算", () => {
 });
 
 const T = (id: string, category: Task["category"], weekdays: number[], only_date: string | null = null, archived = false): Task => ({
-  id, name: id, category, points: 10, weekdays, only_date, added_role: "parent", archived, sort: 0,
+  id, kid_id: "k", name: id, category, points: 10, weekdays, only_date, added_role: "parent", archived, sort: 0,
 });
 const C = (task_id: string, date: string, category: Check["category"], status: Check["status"] = "applied"): Check => ({
-  task_id, date, category, points: 10, status, checked_at: "",
+  task_id, kid_id: "k", date, category, points: 10, status, checked_at: "",
 });
 
 test("予定：曜日・その日だけ・消したもの", () => {
@@ -54,7 +54,7 @@ test("花丸の条件：3つの種類それぞれ1つ以上が申請済み", () 
 });
 
 test("ゲームOK：前の日に花丸が確定している", () => {
-  const results = [{ date: "2026-12-07", manual: false, achieved_at: "" }];
+  const results = [{ kid_id: "k", date: "2026-12-07", manual: false, achieved_at: "" }];
   assert.ok(gameOK(results, "2026-12-08"));
   assert.ok(!gameOK(results, "2026-12-07"));
   assert.ok(achieved(results, "2026-12-07"));
@@ -70,11 +70,31 @@ test("親モード：親のアカウントか、PIN の切り替えが期限内"
 });
 
 test("花丸ボーナス：いちばん新しい遊べる日を返す。遊んだ日・3日より前は出ない", () => {
-  const r = (date: string) => ({ date, manual: false, achieved_at: "" });
+  const r = (date: string) => ({ kid_id: "k", date, manual: false, achieved_at: "" });
   const results = [r("2026-12-05"), r("2026-12-07"), r("2026-12-08")];
   assert.equal(bonusDate(results, [], "2026-12-08"), "2026-12-08");
-  assert.equal(bonusDate(results, [{ date: "2026-12-08", points: 3, finished_at: "x" }], "2026-12-08"), "2026-12-07");
+  assert.equal(bonusDate(results, [{ kid_id: "k", date: "2026-12-08", points: 3, finished_at: "x" }], "2026-12-08"), "2026-12-07");
   assert.equal(bonusDate([r("2026-12-04")], [], "2026-12-08"), null); // 4日前は遊べない
   assert.equal(bonusDate([r("2026-12-05")], [], "2026-12-08"), "2026-12-05"); // 3日前までOK
   assert.equal(bonusDate([], [], "2026-12-08"), null);
+});
+
+test("子どもごとのページ：やること・チェック・花丸・ボーナスをその子の分だけにする", () => {
+  const snap = {
+    tasks: [{ ...T("a", "help", [1]), kid_id: "k1" }, { ...T("b", "help", [1]), kid_id: "k2" }],
+    checks: [{ ...C("a", "2026-12-08", "help"), kid_id: "k1" }, { ...C("b", "2026-12-08", "help"), kid_id: "k2" }],
+    results: [{ kid_id: "k2", date: "2026-12-08", manual: false, achieved_at: "" }],
+    bonus: [{ kid_id: "k1", date: "2026-12-08", points: 3, finished_at: "x" }],
+  } as unknown as Snapshot;
+  const k2 = forKid(snap, "k2");
+  assert.deepEqual(k2.tasks.map((t) => t.id), ["b"]);
+  assert.deepEqual(k2.checks.map((c) => c.task_id), ["b"]);
+  assert.equal(k2.results.length, 1);
+  assert.equal(k2.bonus.length, 0);
+  assert.equal(forKid(snap, "k1").results.length, 0);
+});
+
+test("ポイントなしの子どもは、家のお手伝いとやってみようの2種類", () => {
+  assert.deepEqual(catsOf("simple"), ["help", "try"]);
+  assert.deepEqual(catsOf("points"), ["help", "learn", "try"]);
 });

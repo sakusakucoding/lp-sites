@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>COCO｜こどもの好き・特性コンパス</title>
+<link rel="icon" type="image/webp" href="logo.webp">
+<meta name="theme-color" content="#a8dcef">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", system-ui, sans-serif; }
+  .pill-on { background:#0f766e; color:#fff; border-color:#0f766e; }
+  .tab-on { border-bottom:3px solid #0f766e; color:#0f766e; font-weight:700; }
+  input[type=range] { accent-color:#0f766e; }
+  .bubble-ai { background:#f1f5f9; }
+  .bubble-user { background:#ccfbf1; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+<div class="max-w-2xl mx-auto px-3 pb-24">
+
+  <header class="flex items-center justify-between py-3">
+    <h1 class="flex items-center gap-2 text-lg font-bold">
+      <img src="logo.webp" alt="COCO" width="40" height="40" class="rounded-xl">
+      <span>COCO<span class="block text-xs font-normal text-slate-500">こどもの好き・特性コンパス</span></span>
+    </h1>
+    <button id="btn-settings" class="text-sm border rounded-lg px-3 py-1 bg-white">⚙️ 設定</button>
+  </header>
+
+  <nav class="flex border-b bg-white rounded-t-lg">
+    <button data-tab="chat" class="tab flex-1 py-3 text-sm">🎙️ 音声AI対話</button>
+    <button data-tab="report" class="tab flex-1 py-3 text-sm">📊 分析レポート</button>
+    <button data-tab="cards" class="tab flex-1 py-3 text-sm">💬 2択質問カード</button>
+  </nav>
+
+  <div id="notice" class="hidden mt-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm p-3"></div>
+
+  <!-- ========== タブ1：音声AI対話 ========== -->
+  <section id="tab-chat" class="bg-white rounded-b-lg p-3 space-y-3">
+    <div id="pills" class="flex flex-wrap gap-2"></div>
+    <p class="text-xs text-slate-500">お子さんの名前は画面にだけ使い、AIには「この子」として送ります。住所や園・学校の名前は話さないでください。</p>
+    <div id="log" class="space-y-2 min-h-[160px] max-h-[46vh] overflow-y-auto border rounded-lg p-2 bg-white"></div>
+
+    <div class="space-y-2">
+      <textarea id="input" rows="2" class="w-full border rounded-lg p-2 text-sm" placeholder="ここに入力するか、マイクで話してください"></textarea>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-mic" class="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm">🎙️ 話す</button>
+        <button id="btn-send" class="px-4 py-2 rounded-lg bg-slate-800 text-white text-sm disabled:opacity-40">送る</button>
+        <label class="text-xs flex items-center gap-1"><input id="chk-auto" type="checkbox"> 話し終えたら自動で送る</label>
+        <label class="text-xs flex items-center gap-1"><input id="chk-speak" type="checkbox" checked> 質問を読み上げる</label>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-report" class="px-4 py-2 rounded-lg border border-teal-700 text-teal-800 text-sm bg-white disabled:opacity-40">📊 レポートを作る</button>
+        <button id="btn-reset" class="px-3 py-2 rounded-lg border text-xs text-slate-500 bg-white">最初からやり直す</button>
+        <span id="limit-hint" class="text-xs text-slate-500"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== タブ2：分析レポート ========== -->
+  <section id="tab-report" class="hidden bg-white rounded-b-lg p-4 space-y-5">
+    <div>
+      <h2 id="r-title" class="text-xl font-bold"></h2>
+      <p id="r-sub" class="text-xs text-slate-500 mt-1"></p>
+    </div>
+    <p id="r-summary" class="text-sm leading-relaxed"></p>
+
+    <div>
+      <h3 class="font-bold text-sm mb-1">興味の6領域</h3>
+      <div id="r-radar" class="flex justify-center"></div>
+      <div id="r-scores" class="space-y-3 mt-2"></div>
+      <p class="text-xs text-slate-500 mt-1">点数は話した内容からの見立てです。スライダーで手直しできます。</p>
+    </div>
+
+    <div>
+      <h3 class="font-bold text-sm mb-2">行動特性</h3>
+      <div id="r-traits" class="space-y-5"></div>
+    </div>
+
+    <div id="r-lists" class="space-y-4"></div>
+
+    <p class="text-xs text-slate-500 border-t pt-3">話した内容からの見立てで、専門家の判断ではありません。年齢や時期で変わります。</p>
+
+    <div class="flex flex-wrap gap-2">
+      <button id="btn-copy" class="px-4 py-2 rounded-lg bg-slate-800 text-white text-sm">Markdownをコピー</button>
+      <button id="btn-sample" class="px-4 py-2 rounded-lg border text-sm bg-white">サンプルを見る</button>
+    </div>
+  </section>
+
+  <!-- ========== タブ3：2択質問カード ========== -->
+  <section id="tab-cards" class="hidden bg-white rounded-b-lg p-4 space-y-4">
+    <p class="text-xs text-slate-500">日常の雑談で子どもに聞いてみる2択です。答えと、そのときの一言をメモできます（端末の中にだけ保存）。</p>
+    <div id="cards" class="space-y-4"></div>
+  </section>
+</div>
+
+<!-- ========== 設定 ========== -->
+<div id="modal" class="hidden fixed inset-0 bg-black/40 z-50 overflow-y-auto">
+  <div class="bg-white max-w-lg mx-auto my-6 rounded-xl p-4 space-y-4">
+    <div class="flex justify-between items-center">
+      <h2 class="font-bold">設定</h2>
+      <button id="btn-close" class="text-sm border rounded-lg px-3 py-1">閉じる</button>
+    </div>
+
+    <label class="block text-sm">ニックネーム
+      <input id="s-nick" class="mt-1 w-full border rounded-lg p-2" placeholder="例：そらくん">
+      <span class="text-xs text-slate-500">この端末の中にだけ保存します。AIには送らず「この子」に置き換えます。</span>
+    </label>
+
+    <label class="block text-sm">合言葉（サーバー側で設定したとき）
+      <input id="s-pass" type="password" class="mt-1 w-full border rounded-lg p-2" autocomplete="off">
+    </label>
+
+    <fieldset class="text-sm space-y-2">
+      <legend class="font-medium">AIの呼び出し方</legend>
+      <label class="flex items-start gap-2"><input type="radio" name="s-mode" value="server" class="mt-1"> ① Vercelサーバー経由（ふだんはこちら）</label>
+      <label class="flex items-start gap-2"><input type="radio" name="s-mode" value="direct" class="mt-1"> ② ブラウザ直接テスト（自分の端末での確認だけ）</label>
+    </fieldset>
+
+    <div id="direct-box" class="hidden space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+      <p class="text-xs text-amber-900">APIキーがこのブラウザに残ります。自分の端末の確認だけに使い、確認が終わったら消してください。回数制限もこの端末の目安だけです。</p>
+      <label class="block">Google AI Studio のAPIキー
+        <input id="s-key" type="password" class="mt-1 w-full border rounded-lg p-2" autocomplete="off">
+      </label>
+      <label class="block">モデル
+        <input id="s-model" class="mt-1 w-full border rounded-lg p-2" placeholder="gemini-2.5-flash">
+      </label>
+      <button id="btn-clearkey" class="text-xs border rounded px-2 py-1 bg-white">キーを消す</button>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button id="btn-test" class="px-4 py-2 rounded-lg border text-sm">接続テスト</button>
+      <span id="test-result" class="text-xs"></span>
+    </div>
+    <button id="btn-save" class="w-full py-2 rounded-lg bg-teal-700 text-white text-sm">保存</button>
+  </div>
+</div>
+
+<script src="prompts.js"></script>
+<script>
+(function () {
+  'use strict';
+  const CPC = window.CPC;
+  const L = CPC.LIMITS;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ---------- 保存（この端末の中だけ） ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('cpc_' + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+    set(k, v) { try { localStorage.setItem('cpc_' + k, JSON.stringify(v)); } catch (_) {} },
+    del(k) { try { localStorage.removeItem('cpc_' + k); } catch (_) {} },
+  };
+  let settings = Object.assign({ nickname: '', mode: 'server', passcode: '', apiKey: '', model: '', auto: false, speak: true }, store.get('settings', {}));
+  let log = store.get('log', []);          // [{role:'ai'|'user', text, topic}]
+  let report = store.get('report', null);  // {report, hash, sample?}
+  let cooldownUntil = 0;
+  let busy = false;
+
+  // ---------- サンプル（架空の例。実在の子どもの情報は入れない） ----------
+  const SAMPLE = {
+    sample: true,
+    name: 'そらくん',
+    report: {
+      scores: {
+        nature: { score: 80, note: '生き物や自然をじっくり観察する様子が多く見えます' },
+        body: { score: 70, note: '体を動かす遊びを楽しむ傾向があります' },
+        create: { score: 60, note: '道具を使って形にする遊びに意欲が見えます' },
+        music: { score: 50, note: '歌ったり音に触れたりする場面があります' },
+        words: { score: 55, note: '体験と結びついた言葉の表現が育っている段階に見えます' },
+        logic: { score: 45, note: 'パズルやブロックは、これから広がる余地があります' },
+      },
+      traits: { autonomy: 60, entry: 70, caution: 50 },
+      accel: ['自分で試して世界を広げられること', '生き物や自然への探求', '手を動かして形になる手応え'],
+      brake: ['うまくいかない場面で慎重になりやすいので、見守りと声かけの工夫が役立ちます', '決まった手順や反復を求められる場面'],
+      guides: ['教わる場より、自由に試せる体験の場', '好きなことと得意な道具を組み合わせた遊び', '続ける習い事より、単発の体験から'],
+      summary: 'これは架空のサンプルです。話した内容から、この子の今の傾向を見立てます。',
+    },
+  };
+
+  // ---------- 2択カード（仮の8問。元の8問が手元に無いため新規に作成） ----------
+  const CARDS = [
+    ['海に行ったら、どっちが楽しい？', '海辺で生き物をじっと探す', '砂浜をダッシュして波と追いかけっこ'],
+    ['雨の日は、どっちがいい？', '生き物や乗り物の本を見る', '紙や箱で何かを作る'],
+    ['新しい遊びは、どっちから始める？', 'まず自分で触って試す', '誰かに見せてもらってから'],
+    ['歌うなら、どっち？', 'みんなの前で歌う', 'ひとりで口ずさむ'],
+    ['うまくできなかったとき、どっち？', 'もう一回すぐやってみる', 'ちょっとやめて、見られたくない'],
+    ['ブロックは、どっちで遊ぶ？', '見本どおりに作る', '好きなものを自由に作る'],
+    ['何か習うなら、どっち？', '先生に教えてもらう教室', '家族と遊びながら'],
+    ['お話しするなら、どっち？', '今日あったことを話す', 'ごっこ遊びのお話をつくる'],
+  ];
+
+  // ---------- 通知 ----------
+  function notice(msg) {
+    const n = $('notice');
+    if (!msg) { n.classList.add('hidden'); return; }
+    n.textContent = msg;
+    n.classList.remove('hidden');
+  }
+
+  // ---------- 名前の置き換え（AIには「この子」） ----------
+  function anon(text) {
+    const nick = (settings.nickname || '').trim();
+    if (!nick) return text;
+    const base = nick.replace(/(くん|ちゃん|さん|君)$/, '');
+    const names = [nick];
+    if (base && base !== nick) names.push(base);
+    names.sort((a, b) => b.length - a.length);
+    let out = text;
+    names.forEach((n) => { out = out.split(n).join('この子'); });
+    return out;
+  }
+  function anonHistory(h) { return h.map((m) => ({ role: m.role, text: anon(m.text) })); }
+
+  // ---------- 回数の目安（サーバーが本番の判定。ここは表示と直接モード用） ----------
+  function today() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+  function dailyCount() { const d = store.get('daily', {}); return d.date === today() ? d.count : 0; }
+  function addDaily(n) { store.set('daily', { date: today(), count: Math.max(0, dailyCount() + n) }); }
+
+  function refreshControls() {
+    const now = Date.now();
+    const wait = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+    const left = Math.max(0, L.REPORT_PER_DAY - dailyCount());
+    const canSend = !busy && wait === 0;
+    $('btn-send').disabled = !canSend;
+    $('btn-send').textContent = wait ? `あと${wait}秒` : '送る';
+    $('btn-report').disabled = !canSend || left === 0 || log.filter((m) => m.role === 'user').length === 0;
+    $('limit-hint').textContent = `今日のレポート作成：あと${left}回（1日${L.REPORT_PER_DAY}回まで）`;
+  }
+  setInterval(refreshControls, 500);
+
+  // ---------- AI呼び出し ----------
+  async function callAI(mode, payload) {
+    const wait = Math.ceil((cooldownUntil - Date.now()) / 1000);
+    if (wait > 0) { throw { kind: 'wait', message: `AIへの質問は10秒に1回までです。あと${wait}秒お待ちください` }; }
+    cooldownUntil = Date.now() + L.GAP_SEC * 1000;
+    busy = true; refreshControls();
+    try {
+      if (settings.mode === 'direct') return await callDirect(mode, payload);
+      return await callServer(mode, payload);
+    } finally {
+      busy = false; refreshControls();
+    }
+  }
+
+  async function callServer(mode, payload) {
+    let res;
+    try {
+      res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-App-Passcode': settings.passcode || '' },
+        body: JSON.stringify(Object.assign({ mode }, payload)),
+      });
+    } catch (_) {
+      throw { kind: 'net', message: '通信できませんでした。電波の良い場所でもう一度お試しください' };
+    }
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (res.ok) return data;
+    if (res.status === 401) { openSettings(); throw { kind: 'auth', message: '合言葉が違います。設定で入れ直してください' }; }
+    if (res.status === 429 && data.error === 'rate') {
+      if (data.kind === 'daily') throw { kind: 'daily', message: `今日のレポート作成は上限（${L.REPORT_PER_DAY}回）です。明日また作れます` };
+      cooldownUntil = Date.now() + (data.retryAfter || L.GAP_SEC) * 1000;
+      throw { kind: 'wait', message: `AIへの質問は10秒に1回までです。あと${data.retryAfter || L.GAP_SEC}秒お待ちください` };
+    }
+    throw { kind: 'busy', message: data.message || CPC.BUSY_MESSAGE };
+  }
+
+  async function callDirect(mode, payload) {
+    if (!settings.apiKey) { openSettings(); throw { kind: 'config', message: '設定でAPIキーを入れてください' }; }
+    if (mode === 'report' && dailyCount() >= L.REPORT_PER_DAY) {
+      throw { kind: 'daily', message: `今日のレポート作成は上限（${L.REPORT_PER_DAY}回）です。明日また作れます` };
+    }
+    const req = mode === 'interview'
+      ? CPC.interviewRequest({ history: payload.history, progress: payload.progress })
+      : CPC.reportRequest({ history: payload.history });
+    const model = settings.model || 'gemini-2.5-flash';
+    let res;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': settings.apiKey },
+        body: JSON.stringify(req),
+      });
+    } catch (_) {
+      throw { kind: 'net', message: '通信できませんでした。電波の良い場所でもう一度お試しください' };
+    }
+    if (!res.ok) {
+      if (res.status === 429 || res.status >= 500) throw { kind: 'busy', message: CPC.BUSY_MESSAGE };
+      throw { kind: 'config', message: 'AIとの接続設定を確認してください（APIキーやモデル名）' };
+    }
+    const data = await res.json();
+    const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+    let raw;
+    try { raw = CPC.parseJsonText((parts || []).map((p) => p.text || '').join('')); }
+    catch (_) { throw { kind: 'busy', message: CPC.BUSY_MESSAGE }; }
+    if (mode === 'interview') return CPC.interviewResult(raw);
+    addDaily(1);
+    return { report: CPC.normalizeReport(raw) };
+  }
+
+  function showError(e) {
+    notice(e && e.message ? e.message : CPC.BUSY_MESSAGE);
+  }
+
+  // ---------- タブ ----------
+  function showTab(name) {
+    ['chat', 'report', 'cards'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('tab-on', b.dataset.tab === name));
+    if (name === 'report') renderReport();
+  }
+  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // ---------- タブ1：対話 ----------
+  function topicCounts() {
+    const c = {};
+    log.forEach((m) => { if (m.role === 'user' && m.topic) c[m.topic] = (c[m.topic] || 0) + 1; });
+    return c;
+  }
+  function renderPills() {
+    const c = topicCounts();
+    $('pills').innerHTML = CPC.TOPICS.map((t) =>
+      `<span class="text-xs border rounded-full px-3 py-1 ${c[t.key] ? 'pill-on' : 'bg-white'}">${esc(t.label)}${c[t.key] ? ' ✓' + c[t.key] : ''}</span>`).join('');
+  }
+  function renderLog() {
+    if (!log.length) {
+      $('log').innerHTML = '<p class="text-sm text-slate-500 p-2">「話す」か「送る」でAIが最初の質問をします。気軽に、思い出したことから話してください。</p>';
+    } else {
+      $('log').innerHTML = log.map((m) =>
+        `<div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}"><div class="max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.role === 'user' ? 'bubble-user' : 'bubble-ai'}">${esc(m.text)}</div></div>`).join('');
+      $('log').scrollTop = $('log').scrollHeight;
+    }
+    renderPills();
+    refreshControls();
+  }
+  function saveLog() { store.set('log', log); }
+
+  function speak(text) {
+    if (!settings.speak || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ja-JP';
+    speechSynthesis.speak(u);
+  }
+
+  async function askNext() {
+    notice('');
+    try {
+      const r = await callAI('interview', { history: anonHistory(log), progress: topicCounts() });
+      log.push({ role: 'ai', text: r.question, topic: r.topic });
+      saveLog(); renderLog();
+      speak(r.question);
+    } catch (e) { showError(e); }
+  }
+
+  async function send() {
+    const el = $('input');
+    const text = el.value.trim();
+    if (!text) { if (!log.length) await askNext(); return; }
+    if (!log.length) { notice('まず「送る」を空のまま押すと、AIが最初の質問をします'); return; }
+    const lastAi = [...log].reverse().find((m) => m.role === 'ai');
+    el.value = '';
+    log.push({ role: 'user', text: text.slice(0, L.MSG_MAX), topic: lastAi ? lastAi.topic : 'style' });
+    saveLog(); renderLog();
+    await askNext();
+  }
+  $('btn-send').addEventListener('click', send);
+  $('input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); });
+
+  // 音声入力
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, listening = false;
+  $('btn-mic').addEventListener('click', () => {
+    if (!SR) { notice('このブラウザは音声入力に対応していません。Chrome や Safari でお試しください'); return; }
+    if (listening && rec) { rec.stop(); return; }
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    rec = new SR();
+    rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = false;
+    let finalText = '';
+    rec.onstart = () => { listening = true; $('btn-mic').textContent = '⏹ 止める'; };
+    rec.onresult = (ev) => {
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        if (ev.results[i].isFinal) finalText += ev.results[i][0].transcript; else interim += ev.results[i][0].transcript;
+      }
+      $('input').value = (finalText + interim);
+    };
+    rec.onerror = () => { notice('音声を聞き取れませんでした。もう一度お試しください'); };
+    rec.onend = () => {
+      listening = false; $('btn-mic').textContent = '🎙️ 話す';
+      if (settings.auto && $('input').value.trim()) send();
+    };
+    rec.start();
+  });
+
+  $('chk-auto').checked = !!settings.auto;
+  $('chk-speak').checked = settings.speak !== false;
+  $('chk-auto').addEventListener('change', (e) => { settings.auto = e.target.checked; store.set('settings', settings); });
+  $('chk-speak').addEventListener('change', (e) => {
+    settings.speak = e.target.checked; store.set('settings', settings);
+    if (!settings.speak && 'speechSynthesis' in window) speechSynthesis.cancel();
+  });
+
+  $('btn-reset').addEventListener('click', () => {
+    if (!confirm('この端末に残っている対話を消して、最初からやり直しますか？（レポートは残ります）')) return;
+    log = []; saveLog(); renderLog(); notice('');
+  });
+
+  // レポート作成（同じ対話ログなら保存済みを使い、回数も使わない）
+  function hashOf(h) {
+    const s = JSON.stringify(h); let x = 2166136261;
+    for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); }
+    return String(x >>> 0);
+  }
+  $('btn-report').addEventListener('click', async () => {
+    notice('');
+    const h = anonHistory(log);
+    const hash = hashOf(h);
+    if (report && !report.sample && report.hash === hash) { showTab('report'); return; }
+    try {
+      const r = await callAI('report', { history: h });
+      report = { report: r.report, hash };
+      store.set('report', report);
+      if (settings.mode !== 'direct') addDaily(1);
+      showTab('report');
+    } catch (e) { showError(e); }
+  });
+
+  // ---------- タブ2：レポート ----------
+  function current() { return report || SAMPLE; }
+  function displayName() {
+    const c = current();
+    if (c.sample) return c.name;
+    return (settings.nickname || '').trim() || 'うちの子';
+  }
+
+  function radarSvg(scores) {
+    const cx = 170, cy = 150, R = 100, n = CPC.DOMAINS.length;
+    const pt = (i, r) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+    let g = '';
+    [0.25, 0.5, 0.75, 1].forEach((k) => {
+      g += `<polygon points="${CPC.DOMAINS.map((_, i) => pt(i, R * k).join(',')).join(' ')}" fill="none" stroke="#e2e8f0"/>`;
+    });
+    CPC.DOMAINS.forEach((d, i) => {
+      const [x, y] = pt(i, R); g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#e2e8f0"/>`;
+      const [lx, ly] = pt(i, R + 24);
+      g += `<text x="${lx}" y="${ly}" font-size="11" text-anchor="middle" dominant-baseline="middle" fill="#334155">${esc(d.label)}</text>`;
+    });
+    const poly = CPC.DOMAINS.map((d, i) => pt(i, R * (scores[d.key].score / 100)).join(',')).join(' ');
+    g += `<polygon points="${poly}" fill="rgba(15,118,110,0.25)" stroke="#0f766e" stroke-width="2"/>`;
+    return `<svg viewBox="0 0 340 300" class="w-full max-w-sm" role="img" aria-label="興味6領域のレーダーチャート">${g}</svg>`;
+  }
+
+  function traitBar(t, rightPct) {
+    const left = 100 - rightPct;
+    return `<div>
+      <div class="text-xs text-slate-500 mb-1">${esc(t.title)}</div>
+      <div class="flex justify-between text-sm font-medium"><span>${esc(t.left)} ${left}%</span><span>${esc(t.right)} ${rightPct}%</span></div>
+      <div class="relative mx-2 mt-2 h-2 rounded-full" style="background:#e5e7eb">
+        <span class="absolute top-1/2 w-4 h-4 rounded-full border-2 border-white" style="left:${rightPct}%;background:#4b5563;transform:translate(-50%,-50%)"></span>
+      </div>
+    </div>`;
+  }
+
+  function renderReport() {
+    const c = current(); const r = c.report;
+    $('r-title').textContent = displayName() + '診断';
+    $('r-sub').textContent = c.sample ? 'サンプルです。対話を進めて「レポートを作る」を押すと、この子のレポートに替わります。' : '話した内容からの見立て';
+    $('r-summary').textContent = r.summary || '';
+    $('r-radar').innerHTML = radarSvg(r.scores);
+    $('r-scores').innerHTML = CPC.DOMAINS.map((d) => {
+      const s = r.scores[d.key]; const st = CPC.starsOf(s.score);
+      return `<div>
+        <div class="flex justify-between text-sm"><span class="font-medium">${esc(d.label)}</span>
+          <span><span data-val="${d.key}">${s.score}</span>点 <span data-star="${d.key}" class="text-amber-500">${'★'.repeat(st)}${'☆'.repeat(5 - st)}</span></span></div>
+        <input type="range" min="0" max="100" step="5" value="${s.score}" data-k="${d.key}" class="w-full" aria-label="${esc(d.label)}の点数">
+        <div class="text-xs text-slate-500">${esc(s.note)}</div></div>`;
+    }).join('');
+    $('r-scores').querySelectorAll('input[type=range]').forEach((el) => el.addEventListener('input', () => {
+      const k = el.dataset.k; const v = Number(el.value);
+      r.scores[k].score = v;
+      const st = CPC.starsOf(v);
+      $('r-scores').querySelector(`[data-val="${k}"]`).textContent = v;
+      $('r-scores').querySelector(`[data-star="${k}"]`).textContent = '★'.repeat(st) + '☆'.repeat(5 - st);
+      $('r-radar').innerHTML = radarSvg(r.scores);
+      if (!c.sample) store.set('report', report);
+    }));
+    $('r-traits').innerHTML = CPC.TRAITS.map((t) => traitBar(t, r.traits[t.key])).join('');
+    const list = (title, arr) => arr.length ? `<div><h3 class="font-bold text-sm mb-1">${title}</h3><ul class="list-disc pl-5 text-sm space-y-1">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+    $('r-lists').innerHTML =
+      list('🚀 アクセル（何が心を動かすか）', r.accel) +
+      list('🛑 ブレーキ（慎重になりやすい場面と工夫）', r.brake) +
+      list('🧭 環境選びと関わり方の指針', r.guides);
+  }
+
+  function toMarkdown() {
+    const c = current(); const r = c.report;
+    const lines = [`# ${displayName()}診断`, ''];
+    if (r.summary) lines.push(r.summary, '');
+    lines.push('## 興味の6領域', '');
+    CPC.DOMAINS.forEach((d) => { const s = r.scores[d.key]; lines.push(`- ${d.label}：${s.score}点（${'★'.repeat(CPC.starsOf(s.score))}）${s.note ? ' — ' + s.note : ''}`); });
+    lines.push('', '## 行動特性', '');
+    CPC.TRAITS.forEach((t) => { const rt = r.traits[t.key]; lines.push(`- ${t.title}：${t.left} ${100 - rt}% ／ ${t.right} ${rt}%`); });
+    const sec = (title, arr) => { if (arr.length) { lines.push('', '## ' + title, ''); arr.forEach((x) => lines.push('- ' + x)); } };
+    sec('アクセル', r.accel); sec('ブレーキ（慎重になりやすい場面と工夫）', r.brake); sec('指針', r.guides);
+    lines.push('', '※ 話した内容からの見立てで、専門家の判断ではありません。年齢や時期で変わります。');
+    return lines.join('\n');
+  }
+  $('btn-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(toMarkdown()); notice('コピーしました'); setTimeout(() => notice(''), 1500); }
+    catch (_) { notice('コピーできませんでした'); }
+  });
+  $('btn-sample').addEventListener('click', () => {
+    if (report && !confirm('サンプルを表示します（作ったレポートは消えません）。')) return;
+    const keep = report; report = null; renderReport(); report = keep;
+  });
+
+  // ---------- タブ3：2択カード ----------
+  function renderCards() {
+    const memos = store.get('memos', {});
+    $('cards').innerHTML = CARDS.map((c, i) => {
+      const m = memos[i] || {};
+      return `<div class="border rounded-lg p-3 space-y-2">
+        <div class="font-medium text-sm">${i + 1}. ${esc(c[0])}</div>
+        <div class="grid grid-cols-2 gap-2">
+          ${[1, 2].map((n) => `<button data-i="${i}" data-pick="${n}" class="border rounded-lg p-2 text-sm ${m.pick === n ? 'pill-on' : 'bg-white'}">${esc(c[n])}</button>`).join('')}
+        </div>
+        <input data-memo="${i}" value="${esc(m.memo || '')}" class="w-full border rounded-lg p-2 text-sm" placeholder="一言メモ（そのときの反応）">
+      </div>`;
+    }).join('');
+    $('cards').querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+      const memos = store.get('memos', {}); const i = b.dataset.i;
+      memos[i] = Object.assign(memos[i] || {}, { pick: memos[i] && memos[i].pick === Number(b.dataset.pick) ? 0 : Number(b.dataset.pick) });
+      store.set('memos', memos); renderCards();
+    }));
+    $('cards').querySelectorAll('[data-memo]').forEach((el) => el.addEventListener('change', () => {
+      const memos = store.get('memos', {}); const i = el.dataset.memo;
+      memos[i] = Object.assign(memos[i] || {}, { memo: el.value.slice(0, 200) });
+      store.set('memos', memos);
+    }));
+  }
+
+  // ---------- 設定 ----------
+  function openSettings() {
+    $('s-nick').value = settings.nickname; $('s-pass').value = settings.passcode;
+    $('s-key').value = settings.apiKey; $('s-model').value = settings.model;
+    document.querySelectorAll('input[name=s-mode]').forEach((r) => { r.checked = r.value === settings.mode; });
+    $('direct-box').classList.toggle('hidden', settings.mode !== 'direct');
+    $('test-result').textContent = '';
+    $('modal').classList.remove('hidden');
+  }
+  document.querySelectorAll('input[name=s-mode]').forEach((r) => r.addEventListener('change', () => {
+    $('direct-box').classList.toggle('hidden', !($('modal').querySelector('input[name=s-mode]:checked').value === 'direct'));
+  }));
+  function readSettings() {
+    settings.nickname = $('s-nick').value.trim().slice(0, 20);
+    settings.passcode = $('s-pass').value;
+    settings.mode = $('modal').querySelector('input[name=s-mode]:checked').value;
+    settings.apiKey = $('s-key').value.trim();
+    settings.model = $('s-model').value.trim();
+  }
+  $('btn-settings').addEventListener('click', openSettings);
+  $('btn-close').addEventListener('click', () => $('modal').classList.add('hidden'));
+  $('btn-save').addEventListener('click', () => {
+    readSettings(); store.set('settings', settings);
+    $('modal').classList.add('hidden'); renderReport();
+  });
+  $('btn-clearkey').addEventListener('click', () => { $('s-key').value = ''; settings.apiKey = ''; store.set('settings', settings); });
+  $('btn-test').addEventListener('click', async () => {
+    readSettings(); store.set('settings', settings);
+    $('test-result').textContent = 'テスト中…';
+    try {
+      await callAI('interview', { history: [], progress: {} });
+      $('test-result').textContent = '✅ つながりました';
+    } catch (e) { $('test-result').textContent = '⚠️ ' + (e && e.message ? e.message : CPC.BUSY_MESSAGE); }
+  });
+
+  // ---------- 起動 ----------
+  renderLog(); renderCards(); showTab('chat');
+})();
+</script>
+</body>
+</html>

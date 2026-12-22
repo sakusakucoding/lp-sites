@@ -2,18 +2,26 @@
 
 import { createContext, useContext } from "react";
 import type { ActionResult } from "@/app/actions";
-import type { Snapshot } from "@/lib/model";
+import type { Kid, Snapshot } from "@/lib/model";
 
 export type Overlay =
   | { type: "day"; date: string }
-  | { type: "cele" }
-  | { type: "bonus"; date: string }
+  | { type: "cele"; kidId: string }
+  | { type: "bonus"; date: string; kidId: string }
   | { type: "task"; id: string | null }
   | { type: "reward"; id: string | null }
   | null;
 
 export type Ctx = {
+  /** いま見ている子どものページの分だけにした画面データ */
   snap: Snapshot;
+  /** 子ども全員の分（承認の一覧など、ページをまたぐ画面で使う） */
+  all: Snapshot;
+  kids: Kid[];
+  /** いま見ている子ども */
+  person: Kid;
+  /** 見る子どものページを切り替える */
+  setKid: (id: string) => void;
   parent: boolean; // 親として操作できるか
   kid: boolean; // 画面のことばを子ども向けにするか（= !parent）
   today: string;

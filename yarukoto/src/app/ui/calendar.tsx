@@ -1,6 +1,6 @@
 "use client";
 
-import { addMonths, achieved, bonusDate, jstToday, appliedCategories, CATS, CAT_KID, CAT_NAME, daysInMonth, doneCategories, gameOK, weekday, addDays, type Snapshot } from "@/lib/model";
+import { addMonths, achieved, bonusDate, catsOf, EMPTY_PIGGY, jstToday, appliedCategories, CAT_KID, CAT_NAME, daysInMonth, doneCategories, gameOK, weekday, addDays, type Snapshot } from "@/lib/model";
 import { approveAllAction } from "@/app/actions";
 import { useApp } from "./ctx";
 import { Hanamaru } from "./hanamaru";
@@ -23,12 +23,14 @@ function streak(snap: Snapshot, today: string) {
 
 /** 今日の様子：ゲームの状況と、あと何をがんばればよいかのひとこと */
 function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
-  const { snap, kid, today, setOverlay, act } = useApp();
+  const { snap, person, all, kid, today, setOverlay, act } = useApp();
+  const little = person.kind === "simple"; // ポイントなしの子ども（貯金箱）
+  const cats = catsOf(person.kind);
   const ok = achieved(snap.results, today);
   const game = gameOK(snap.results, today);
   const done = doneCategories(snap.checks, today);
   const wait = appliedCategories(snap.checks, today);
-  const todo = CATS.filter((c) => !done.has(c) && !wait.has(c));
+  const todo = cats.filter((c) => !done.has(c) && !wait.has(c));
   const pending = snap.checks.filter((c) => c.status === "applied");
   const names = (cs: typeof todo) => cs.map((c) => `「${kid ? CAT_KID[c] : CAT_NAME[c]}」`).join("");
   // まとめて承認できるのは親のやることだけ（子どもが足した項目は1件ずつポイントを決める）
@@ -39,12 +41,14 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
   const sum = (st: string) => snap.checks.filter((c) => c.date === today && c.status === st).reduce((n, c) => n + c.points, 0);
   const bonusToday = snap.bonus.filter((b) => b.finished_at && jstToday(new Date(b.finished_at)) === today).reduce((n, b) => n + b.points, 0);
   const earned = sum("approved") + bonusToday;
-  const bonus = kid ? bonusDate(snap.results, snap.bonus, today) : null;
+  // ポイントなしの子どものゲームは、スマホを持たないので、親のスマホからも遊べる
+  const bonus = kid || little ? bonusDate(snap.results, snap.bonus, today) : null;
+  const piggy = (all.piggy[person.id] ?? EMPTY_PIGGY).balance;
   const waiting = sum("applied");
 
   const big = ok
-    ? "今日は花丸！よくがんばったね"
-    : todo.length === 3
+    ? little ? `今日は花丸！貯金箱に${person.daily_yen}円入ったよ` : "今日は花丸！よくがんばったね"
+    : todo.length === cats.length
       ? "今日のやることを始めよう！"
       : todo.length
         ? `今日はあと${names(todo)}をがんばろう！`
@@ -53,13 +57,19 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
   return (
     <section className={`card hello ${ok ? "ok" : ""}`}>
       <p className="big">{big}</p>
-      <div className="row" style={{ marginTop: 6 }}>
-        <span className={`pass ${game ? "" : "off"}`}><Icon name="game" />{game ? "今日はゲームOK" : "今日はゲームはお休みだよ"}</span>
-        <span className={`pass ${earned ? "" : "off"}`}><Icon name="coin" />今日の獲得 {earned}pt</span>
-        {waiting > 0 && <span className="pass off">{kid ? "申請中" : "承認待ち"} {waiting}pt</span>}
-      </div>
+      {little ? (
+        <div className="row" style={{ marginTop: 6 }}>
+          <span className="pass"><Icon name="coin" />貯金箱 {piggy}円</span>
+        </div>
+      ) : (
+        <div className="row" style={{ marginTop: 6 }}>
+          <span className={`pass ${game ? "" : "off"}`}><Icon name="game" />{game ? "今日はゲームOK" : "今日はゲームはお休みだよ"}</span>
+          <span className={`pass ${earned ? "" : "off"}`}><Icon name="coin" />今日の獲得 {earned}pt</span>
+          {waiting > 0 && <span className="pass off">{kid ? "申請中" : "承認待ち"} {waiting}pt</span>}
+        </div>
+      )}
       <div className="row">
-        {bonus && <button className="btn sm bonus-btn" onClick={() => setOverlay({ type: "bonus", date: bonus })}><Icon name="game" />ボーナスゲーム</button>}
+        {bonus && <button className="btn sm bonus-btn" onClick={() => setOverlay({ type: "bonus", date: bonus, kidId: person.id })}><Icon name="game" />ボーナスゲーム</button>}
         <button className="btn ghost sm" onClick={() => setOverlay({ type: "day", date: today })}>今日を開く</button>
         {!kid && pending.length > 0 && (
           <>
@@ -89,7 +99,8 @@ function Cell({ date }: { date: string }) {
 }
 
 export function CalendarView({ onOpenInbox }: { onOpenInbox: () => void }) {
-  const { snap, kid, today, setMonth } = useApp();
+  const { snap, person, all, kid, today, setMonth } = useApp();
+  const little = person.kind === "simple";
   const [y, m] = snap.month.split("-").map(Number);
   const first = `${snap.month}-01`;
   const off = (weekday(first) + 6) % 7;
@@ -120,7 +131,9 @@ export function CalendarView({ onOpenInbox }: { onOpenInbox: () => void }) {
       <section className="stats">
         <div className="stat"><b>{monthOk}<small>日</small></b><span>{kid ? "今月の花丸" : "この月の花丸"}</span></div>
         <div className="stat"><b>{streak(snap, today)}<small>日</small></b><span>連続</span></div>
-        <div className="stat"><b>{snap.points.balance}<small>pt</small></b><span>{kid ? "使えるポイント" : "確定ポイント"}</span></div>
+        {little
+          ? <div className="stat"><b>{(all.piggy[person.id] ?? EMPTY_PIGGY).balance}<small>円</small></b><span>貯金箱</span></div>
+          : <div className="stat"><b>{snap.points.balance}<small>pt</small></b><span>{kid ? "使えるポイント" : "確定ポイント"}</span></div>}
       </section>
     </>
   );

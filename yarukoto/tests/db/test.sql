@@ -298,7 +298,7 @@ reset role;
 select t_assert((ykc_private.points(:'fam') ->> 'earned')::int = :earned0 + 1, 'ボーナスは確定ポイントに入る');
 select t_assert((ykc_private.points(:'fam') ->> 'bonus')::int = 1, 'ボーナスの合計も見える');
 -- 昨日の花丸ぶん：30秒たったことにして10pt
-insert into ykc_day_results (family_id, date) values (:'fam', ykc_private.today() - 1) on conflict do nothing;
+insert into ykc_day_results (family_id, kid_id, date) values (:'fam', (select id from ykc_kids where family_id = :'fam'), ykc_private.today() - 1) on conflict do nothing;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 select ykc_bonus_start(ykc_private.today() - 1);
@@ -310,7 +310,97 @@ select t_assert(ykc_bonus_finish(ykc_private.today() - 1, 99) = 10, '30秒たて
 select t_assert((select count(*) from ykc_bonus_plays) = 2, '自分の家族のボーナスは読める');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
 select t_assert((select count(*) from ykc_bonus_plays) = 0, 'よその家族のボーナスは見えない');
-select t_assert(t_fails($q$ insert into ykc_bonus_plays(family_id, date, points) values (gen_random_uuid(), ykc_private.today(), 10) $q$), '直接は書き込めない');
+select t_assert(t_fails($q$ insert into ykc_bonus_plays(family_id, kid_id, date, points) values (gen_random_uuid(), gen_random_uuid(), ykc_private.today(), 10) $q$), '直接は書き込めない');
+reset role;
+
+-- ===== 弟（ポイントなしの子ども）: 家のお手伝い2つ＋やってみよう1つ。両方そろって承認されると花丸、貯金箱に10円
+select t_assert((select count(*) from ykc_kids where family_id = :'fam') = 1, '子どもは最初1人');
+select ykc_private.add_kid(:'fam', 'おとうと', 'simple') as k2 \gset
+select ykc_private.add_kid(:'fam2', 'よその弟', 'simple') as k_other \gset
+select (select id from ykc_kids where family_id = :'fam' and kind = 'points') as k1 \gset
+select t_assert((select count(*) from ykc_tasks where kid_id = :'k2') = 3, '弟の最初のやることは3つ');
+select t_assert((select count(*) from ykc_tasks where kid_id = :'k2' and category = 'help') = 2, '家のお手伝いは2つ');
+select t_assert((select count(*) from ykc_tasks where kid_id = :'k2' and points <> 0) = 0, '弟のやることにポイントはない');
+select id as b_prep from ykc_tasks where kid_id = :'k2' and name = '保育園の準備片付け' \gset
+select id as b_tidy from ykc_tasks where kid_id = :'k2' and name = '遊んだもののお片付け' \gset
+select id as b_write from ykc_tasks where kid_id = :'k2' and category = 'try' \gset
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert((select count(*) from ykc_kids) = 2, '娘さんは家族の子ども2人が見える');
+select t_assert(not (ykc_piggy() ? :'k_other'), 'よその貯金箱は見えない');
+select ykc_check(:'b_prep', :'today');
+select ykc_check(:'b_tidy', :'today');
+select ykc_check(:'b_write', :'today');
+select t_assert((select count(*) from ykc_checks where kid_id = :'k2' and status = 'applied') = 3, '娘さんが弟の分もチェックできる（申請済み）');
+select t_assert(t_fails(format($q$ select ykc_add_day_task(ykc_private.today(), 'x', 'help', null, %L) $q$, :'k2')), '弟には子どもが自由に足せない');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_approve(:'b_prep', :'today');
+select ykc_approve(:'b_tidy', :'today');
+reset role;
+select t_assert(not exists (select 1 from ykc_day_results where kid_id = :'k2'), 'やってみようが承認されるまで花丸はない');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select t_assert(ykc_approve(:'b_write', :'today'), '両方そろって承認されると花丸');
+select t_assert((ykc_piggy() ->> :'k2')::int = 10, '貯金箱に10円');
+select t_assert((ykc_piggy() ->> :'k1')::int = 0, '姉の貯金箱は0円（ポイント制）');
+reset role;
+select t_assert((select count(*) from ykc_day_results where kid_id = :'k1' and date = :'today') = 1, '姉の花丸は姉のもの');
+select t_assert((select count(*) from ykc_day_results where kid_id = :'k2') = 1, '弟の花丸は1つ');
+
+-- 弟の設定: ポイントはいつも0、学ぼうはない、親だけが足せる
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_upsert_task(null, 'ブロック', 'help', 50, '{1}', null, :'k2') as b_new \gset
+select t_assert((select points from ykc_tasks where id = :'b_new') = 0, '弟のやることのポイントは0にそろえる');
+select t_assert(t_fails(format($q$ select ykc_upsert_task(null, 'x', 'learn', 0, '{1}', null, %L) $q$, :'k2')), '弟に学ぼうは作れない');
+select ykc_add_day_task(ykc_private.today() + 1, 'おでかけ', 'try', 99, :'k2');
+select t_assert((select points from ykc_tasks where name = 'おでかけ') = 0, '親が足した弟の項目もポイントは0');
+select t_assert(t_fails(format($q$ select ykc_upsert_task(null, 'x', 'help', 0, '{1}', null, %L) $q$, :'k_other')), 'よその子どもには足せない');
+select ykc_rename_kid(:'k2', 'たろう');
+select t_assert((select name from ykc_kids where id = :'k2') = 'たろう', '名前を変えられる');
+select ykc_add_kid('じろう', 'simple') as k3 \gset
+select t_assert((select count(*) from ykc_tasks where kid_id = :'k3') = 3, '親が子どもを足せる');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert(t_fails(format($q$ select ykc_rename_kid(%L, 'x') $q$, :'k1')), '娘さんは名前を変えられない');
+select t_assert(t_fails($q$ select ykc_add_kid('x', 'simple') $q$), '娘さんは子どもを足せない');
+
+-- 弟のボーナスゲーム: 花丸の日に1回。ポイントは付かない
+select ykc_bonus_start(ykc_private.today(), :'k2');
+select t_assert(t_fails(format($q$ select ykc_bonus_start(ykc_private.today(), %L) $q$, :'k2')), '弟も同じ日は2回遊べない');
+select t_assert(ykc_bonus_finish(ykc_private.today(), 10, :'k2') = 0, '弟のゲームはポイントなし');
+select t_assert(t_fails(format($q$ select ykc_bonus_start(ykc_private.today(), %L) $q$, :'k3')), '花丸のない子どもはボーナスがない');
+select t_assert(t_fails(format($q$ select ykc_bonus_start(ykc_private.today(), %L) $q$, :'k_other')), 'よその子どもでは遊べない');
+reset role;
+select t_assert((ykc_private.points(:'fam') ->> 'earned')::int = :earned0 + 1 + 10, '弟のゲームで姉のポイントは増えない');
+
+-- ===== 貯金箱の払い戻し申請（10円単位。承認で残高が減る。申請中の分は使えない）
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'earned')::int = 10, '累積は10円');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'balance')::int = 10, '残高は10円');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 5) $q$, :'k2')), '10円単位でないと申請できない');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 20) $q$, :'k2')), '残高を超える申請はできない');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 10) $q$, :'k1')), 'ポイント制の子どもに貯金箱はない');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 10) $q$, :'k_other')), 'よその子どもの貯金箱は使えない');
+select ykc_piggy_request(:'k2', 10) as w1 \gset
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'available')::int = 0, '申請中の分は申請に使えない');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'balance')::int = 10, '申請中はまだ残高が減らない');
+select t_assert(t_fails(format($q$ select ykc_piggy_request(%L, 10) $q$, :'k2')), '申請中の分を重ねて申請できない');
+select t_assert(t_fails(format($q$ select ykc_piggy_decide(%L, true) $q$, :'w1')), '娘さんは承認できない');
+select ykc_piggy_cancel(:'w1');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'available')::int = 10, '取り下げると申請に使える額がもどる');
+select ykc_piggy_request(:'k2', 10) as w2 \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_piggy_decide(:'w2', true);
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'balance')::int = 0, '承認すると残高が減る');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'earned')::int = 10, '累積は減らない（記録として残る）');
+select t_assert((ykc_piggy_summary() -> :'k2' ->> 'spent')::int = 10, '払い出した合計');
+select t_assert(t_fails(format($q$ select ykc_piggy_decide(%L, true) $q$, :'w2')), '決めた申請は決め直せない');
+select t_assert((select count(*) from ykc_piggy_withdrawals) = 2, '申請の記録は家族で読める');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select t_assert((select count(*) from ykc_piggy_withdrawals) = 0, 'よその家族の申請は見えない');
+select t_assert(t_fails($q$ insert into ykc_piggy_withdrawals(family_id, kid_id, amount, requested_by) values (gen_random_uuid(), gen_random_uuid(), 10, gen_random_uuid()) $q$), '直接は書き込めない');
 reset role;
 
 -- anon は何もできない
