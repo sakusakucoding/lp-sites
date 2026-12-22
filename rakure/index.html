@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ラクレ</title>
+<meta name="description" content="模擬店のための簡単レジ">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#17264d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ラクレ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><h1>ラクレ</h1><button class="till" data-act="go-cash"><span>レジ残高</span><b id="till"></b></button></header>
+<main id="view"></main>
+<div id="bar"></div>
+<nav class="tabs" aria-label="画面">
+  <button data-act="nav" data-id="register">レジ</button>
+  <button data-act="nav" data-id="products">商品</button>
+  <button data-act="nav" data-id="report">レポート</button>
+  <button data-act="nav" data-id="settings">設定</button>
+</nav>
+<dialog id="pay" aria-label="会計"></dialog>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>JavaScriptを有効にしてください。</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
