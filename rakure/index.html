@@ -6,12 +6,14 @@
 <title>ラクレ</title>
 <meta name="description" content="模擬店のための簡単レジ">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#17264d">
+<meta name="theme-color" content="#f3f4f5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ラクレ">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LINE+Seed+JP:wght@400;700;800&amp;display=swap" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,10 +21,10 @@
 <main id="view"></main>
 <div id="bar"></div>
 <nav class="tabs" aria-label="画面">
-  <button data-act="nav" data-id="register">レジ</button>
-  <button data-act="nav" data-id="products">商品</button>
-  <button data-act="nav" data-id="report">レポート</button>
-  <button data-act="nav" data-id="settings">設定</button>
+  <button data-act="nav" data-id="register"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 7.5h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></svg>レジ</button>
+  <button data-act="nav" data-id="products"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8h13l1 10.5a2 2 0 0 1-2 2.200h-11a2 2 0 0 1-2-2.200z"/><path d="M8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500" fill="none"/></svg>商品</button>
+  <button data-act="nav" data-id="report"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="12" width="4" height="8" rx="1.500"/><rect x="10" y="4" width="4" height="16" rx="1.500"/><rect x="16" y="9" width="4" height="11" rx="1.500"/></svg>レポート</button>
+  <button data-act="nav" data-id="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="2.800"/><circle cx="15" cy="17" r="2.800"/></svg>設定</button>
 </nav>
 <dialog id="pay" aria-label="会計"></dialog>
 <dialog id="dlg"></dialog>

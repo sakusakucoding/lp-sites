@@ -68,7 +68,7 @@ function register() {
   return `<div class="grid">${list.map((p) => {
     const q = cart[p.id] || 0, more = c.canAdd(st, p, cart);
     return `<div class="item ${q ? 'on' : ''}"><h3>${esc(p.name)}</h3>
-      <div class="row spread"><span class="price">${yen(p.price)}</span><span class="${more ? 'sub' : 'neg'}">${more ? `あと${more}` : q ? 'これで最後' : '売り切れ'}</span></div>
+      <span class="price">${yen(p.price)}</span><span class="sub ${more ? '' : 'neg'}">${more ? `あと${more}` : q ? 'これで最後' : '売り切れ'}</span>
       <div class="step"><button data-act="dec" data-id="${esc(p.id)}" aria-label="${esc(p.name)}を減らす" ${q ? '' : 'disabled'}>−</button>
       <input data-act="qty" data-id="${esc(p.id)}" inputmode="numeric" aria-label="${esc(p.name)}の個数" value="${q}">
       <button data-act="inc" data-id="${esc(p.id)}" aria-label="${esc(p.name)}を増やす" ${more ? '' : 'disabled'}>＋</button></div></div>`;
@@ -112,7 +112,8 @@ const PL = [['売上', 'sales'], ['売上原価', 'cogs'], ['粗利', 'gross', '
 
 function planTab() {
   const r = c.planReport(st);
-  return `<section><h2>全部売れたときの見込み</h2><table><tbody>${PL.map(([l, k, cls]) =>
+  return `<section class="hero"><p class="sub">全部売れたときの利益</p><div class="fig">${signed(r.net)}</div></section>
+    <section><h2>見込みの内訳</h2><table><tbody>${PL.map(([l, k, cls]) =>
     `<tr class="${cls || ''}"><td>${l}</td><td>${signed(r[k])}</td></tr>`).join('')}</tbody></table></section>
     ${costList(st.planCosts, 'plan')}
     <section><h2>商品別</h2>${rowsTable(r.rows, '予定数', '商品を登録すると、在庫数×販売単価で見込みを計算します。')}</section>`;
@@ -120,10 +121,13 @@ function planTab() {
 function actualTab() {
   const p = c.planReport(st), a = c.actualReport(st);
   const time = (s) => new Date(s.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  return `<section><h2>予算と実績</h2><div class="scroll"><table class="pl"><thead><tr><th></th><th>予算</th><th>実績</th><th>差</th></tr></thead><tbody>${PL.map(([l, k, cls]) =>
+  const rate = p.sales ? Math.round((a.sales / p.sales) * 100) : null;
+  return `<section class="hero"><p class="sub">いまの売上</p><div class="fig">${yen(a.sales)}</div>
+    ${rate === null ? '' : `<div class="meter"><i style="width:${Math.min(100, rate)}%"></i></div><p class="sub">予算 ${yen(p.sales)} の ${rate}%</p>`}
+    <dl><div><dt>利益</dt><dd>${signed(a.net)}</dd></div><div><dt>会計</dt><dd>${a.count}件</dd></div></dl></section>
+    <section><h2>予算と実績</h2><div class="scroll"><table class="pl"><thead><tr><th></th><th>予算</th><th>実績</th><th>差</th></tr></thead><tbody>${PL.map(([l, k, cls]) =>
     `<tr class="${cls || ''}"><td>${l}</td><td>${signed(p[k])}</td><td>${signed(a[k])}</td><td>${yen(a[k] - p[k])}</td></tr>`).join('')}</tbody></table></div>
-    <p class="sub" style="margin-top:8px">会計 ${a.count}件${p.sales ? `・売上の達成率 ${Math.round((a.sales / p.sales) * 100)}%` : ''}<br>
-    売れ残りの仕入れ額は ${yen(a.unsold)}。このまま全部残ると、利益は ${signed(a.net - a.unsold)} になります。</p></section>
+    <p class="sub" style="margin-top:8px">売れ残りの仕入れ額は ${yen(a.unsold)}。このまま全部残ると、利益は ${signed(a.net - a.unsold)} になります。</p></section>
     <section><h2>商品別</h2>${rowsTable(a.rows, '個数', '会計をすると、売れた数×単価がここに出ます。')}</section>
     ${costList(st.actualCosts, 'actual')}
     <section><h2>会計の履歴</h2>${st.sales.length ? `<ul class="list">${[...st.sales].reverse().map((s) => `<li class="${s.voided ? 'off' : ''}">
@@ -133,8 +137,8 @@ function actualTab() {
 }
 function cashTab() {
   const led = c.cashLedger(st);
-  return `<section><h2>今の現金残高</h2><p style="font-size:40px;font-weight:800;line-height:1.2">${yen(c.cashBalance(st))}</p>
-    <div class="row spread" style="margin-top:8px"><span>はじめのお釣り準備金 <b>${yen(st.openingCash)}</b></span>${btn('opening', '変更', '', 'small')}</div>
+  return `<section class="hero"><p class="sub">今の現金残高</p><div class="fig">${yen(c.cashBalance(st))}</div>
+    <div class="row spread" style="margin-top:8px"><span class="sub">はじめのお釣り準備金 <b>${yen(st.openingCash)}</b></span>${btn('opening', '変更', '', 'small')}</div>
     <div class="row" style="margin-top:12px">${btn('cash', '入金する', 'in')}${btn('cash', '出金する', 'out')}</div></section>
     <section><h2>入出金の記録</h2>${led.length ? `<ul class="list">${led.reverse().map((r) => `<li><div class="row spread"><b>${esc(r.label)}</b><b class="${r.amount < 0 ? 'neg' : 'pos'}">${r.amount < 0 ? '' : '+'}${yen(r.amount)}</b></div>
     <div class="row spread sub"><span>${esc(r.sub || '')}</span><span>残高 ${yen(r.balance)}</span></div>${r.id ? btn('cash-del', '削除', r.id, 'small') : ''}</li>`).join('')}</ul>` : '<p class="sub">会計や入出金をすると、ここに並びます。</p>'}</section>`;
@@ -300,8 +304,8 @@ function drawPay() {
       <div class="hand">${btn('to-show', '金額をもう一度見せる')}<button class="btn main go" data-act="finish" ${diff < 0 ? 'disabled' : ''}>${diff > 0 ? `${yen(diff)} 渡して完了` : '会計を完了'}</button></div></div>`;
   } else {
     const s = pay.sale;
-    payEl.innerHTML = `<div class="stage"><div class="donebody"><p><b>会計を記録しました</b></p><p style="margin-top:20px;font-weight:700">お釣り</p><div class="big">${yen(s.change)}</div>
-      <p class="sub">合計 ${yen(s.total)}・受取 ${yen(s.received)}</p>
+    payEl.innerHTML = `<div class="stage"><div class="donebody"><div><p class="sub">会計を記録しました</p><p style="margin-top:16px;font-weight:700">お釣り</p><div class="big">${yen(s.change)}</div>
+      <p class="sub">合計 ${yen(s.total)}・受取 ${yen(s.received)}</p></div>
       ${st.settings.receipt ? `<section>${receiptBody(s)}<div style="margin-top:12px">${btn('send', 'レシートのメールを作る')}</div></section>` : ''}</div>
       <div class="hand">${btn('next', '次のお客さまへ', '', 'tag go')}</div></div>`;
   }
@@ -431,3 +435,12 @@ load();
 render();
 navigator.storage?.persist?.();
 navigator.serviceWorker?.register('sw.js').catch((e) => console.error(e));
+// 初回に読んだフォントは Service Worker を通らないので、ここで保存しておく（以後は sw.js が保存する）
+addEventListener('load', async () => {
+  try {
+    await document.fonts.ready;
+    const box = await caches.open('rakure-fonts');
+    for (const { name } of performance.getEntriesByType('resource'))
+      if (/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(name) && !(await box.match(name))) await box.add(name);
+  } catch (e) { console.warn('フォントを保存できませんでした', e); }
+});
