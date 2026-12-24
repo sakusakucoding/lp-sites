@@ -192,3 +192,20 @@ export function parseState(json) {
   n(d.openingCash);
   return { ...base, ...d, settings: { ...base.settings, ...d.settings } };
 }
+
+/**
+ * 復元・全消去用：主データとカートを「両方成功したときだけ」置き換える。
+ * どちらかの書き込みに失敗したら、元の値へ戻して false を返す。
+ */
+export function replaceStored(storage, key, cartKey, next) {
+  const prevMain = storage.getItem(key), prevCart = storage.getItem(cartKey);
+  const put = (k, v) => (v === null ? storage.removeItem(k) : storage.setItem(k, v));
+  try {
+    storage.setItem(key, JSON.stringify(next));
+    storage.setItem(cartKey, '{}');
+    return true;
+  } catch (e) {
+    for (const [k, v] of [[key, prevMain], [cartKey, prevCart]]) { try { put(k, v); } catch { /* 戻せなくても画面の状態は変えない */ } }
+    return false;
+  }
+}

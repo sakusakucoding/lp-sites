@@ -77,3 +77,41 @@ test('バックアップの往復と、違うデータの拒否', () => {
   assert.deepEqual(c.parseState(JSON.stringify(st)), st);
   assert.throws(() => c.parseState('{"a":1}'));
 });
+
+/* ---- 復元・全消去の保存（replaceStored） ---- */
+const fakeStorage = (init = {}, failKey = null) => {
+  const m = new Map(Object.entries(init));
+  return {
+    m,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem(k, v) { if (k === failKey) throw new Error('quota'); m.set(k, String(v)); },
+    removeItem: (k) => { m.delete(k); },
+  };
+};
+
+test('復元：両方の保存に成功したときだけ置き換わる', () => {
+  const s = fakeStorage({ rakure: 'OLD', 'rakure-cart': '{"a":2}' });
+  assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), true);
+  assert.deepEqual(JSON.parse(s.getItem('rakure')), base());
+  assert.equal(s.getItem('rakure-cart'), '{}');
+});
+
+test('復元：主データの書き込み失敗で元のデータとカートが残る', () => {
+  const s = fakeStorage({ rakure: 'OLD', 'rakure-cart': '{"a":2}' }, 'rakure');
+  assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), false);
+  assert.equal(s.getItem('rakure'), 'OLD');
+  assert.equal(s.getItem('rakure-cart'), '{"a":2}');
+});
+
+test('復元：カートの書き込み失敗でも主データを元に戻す', () => {
+  const s = fakeStorage({ rakure: 'OLD', 'rakure-cart': '{"a":2}' }, 'rakure-cart');
+  assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), false);
+  assert.equal(s.getItem('rakure'), 'OLD');
+  assert.equal(s.getItem('rakure-cart'), '{"a":2}');
+});
+
+test('復元：元々キーがない場合の失敗でも、キーを作らない', () => {
+  const s = fakeStorage({}, 'rakure-cart');
+  assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), false);
+  assert.equal(s.getItem('rakure'), null);
+});

@@ -35,6 +35,15 @@ function setCart(next) {
   cart = next;
   try { localStorage.setItem(CART, JSON.stringify(cart)); } catch (e) { console.error(e); }
 }
+/** 復元・全消去：主データとカートの保存が両方成功したときだけ、保護を解除して画面の状態を切り替える */
+function replaceAll(next) {
+  if (!c.replaceStored(localStorage, KEY, CART, next)) {
+    toast('保存できませんでした。元のデータはそのままです。空き容量を確認して、もう一度お試しください');
+    return false;
+  }
+  st = next; cart = {}; locked = false;
+  return true;
+}
 let toastTimer;
 function toast(msg) {
   const t = $('#toast');
@@ -395,7 +404,7 @@ const acts = {
   'reset-sales': () => confirmBox('売上の記録を消す', '会計・入出金・実績の経費をすべて消します。元に戻せません。先にバックアップの保存をおすすめします。', '消す',
     () => commit({ ...st, sales: [], cashMoves: [], actualCosts: [] })),
   'reset-all': () => confirmBox('すべて消す', '商品・予算・売上・設定をすべて消します。元に戻せません。先にバックアップの保存をおすすめします。', 'すべて消す',
-    () => { locked = false; setCart({}); return commit(c.emptyState()); }),
+    () => replaceAll(c.emptyState())),
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
@@ -419,7 +428,7 @@ document.addEventListener('change', async (e) => {
     e.target.value = '';
     try {
       const next = c.parseState(text);
-      confirmBox('バックアップを読み込む', `商品${next.products.length}件、会計${next.sales.length}件のデータに置き換えます。今のデータは消えます。`, '置き換える', () => { locked = false; setCart({}); return commit(next); });
+      confirmBox('バックアップを読み込む', `商品${next.products.length}件、会計${next.sales.length}件のデータに置き換えます。今のデータは消えます。`, '置き換える', () => replaceAll(next));
     } catch (err) { console.error(err); toast('ラクレのバックアップとして読み込めませんでした'); }
   }
 });
