@@ -27,6 +27,10 @@ main(async (browser) => {
   await me.waitForURL(`**/e/${codeA}/overview`);
   check("IDを入れるとイベントが開く（大文字や空白も直す）", (await me.textContent(".ev-title")) === "イベントA");
   check("標準タブが4つ並ぶ", (await me.locator(".tabs a").allTextContents()).join() === "開催概要,参加者,資料・リンク,チャット");
+  await rest("PATCH", `evp_pages?event_id=eq.${b.id}&kind=eq.resources`, { title: "資料" });
+  await go(me, `/e/${codeB}/resources`);
+  await me.waitForSelector("h2#links");
+  check("タブの名前を変えると、資料ページの見出しとタイトルも変わる", (await me.textContent("h2#links")) === "資料" && (await me.title()).startsWith("資料｜"), await me.title());
   await go(me, `/e/${codeB}`);
   await me.waitForURL("**/overview");
   await go(me, "/");
