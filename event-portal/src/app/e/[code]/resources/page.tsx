@@ -6,7 +6,11 @@ import { Glyph } from "@/ui/glyphs";
 import { PhotoLock } from "@/ui/photo-lock";
 import { RichText } from "@/ui/rich-text";
 
-export const metadata: Metadata = { title: "資料・リンク" };
+// 見出しとブラウザのタイトルは、管理画面で付けたタブの名前に合わせる
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  const { page } = await getTab((await params).code, "resources");
+  return { title: page.title };
+}
 
 export default async function ResourcesPage({ params }: { params: Promise<{ code: string }> }) {
   const { event, page } = await getTab((await params).code, "resources");
@@ -15,7 +19,7 @@ export default async function ResourcesPage({ params }: { params: Promise<{ code
     <div className="stack">
       <h1 className="sr-only">{page.title}</h1>
       <section aria-labelledby="links">
-        <h2 id="links" className="section-title">資料・リンク</h2>
+        <h2 id="links" className="section-title">{page.title}</h2>
         {items.length === 0 ? <p className="empty">資料やリンクは、用意ができしだいここに載ります。</p> : (
           <ul className="links">
             {items.map((r) => (

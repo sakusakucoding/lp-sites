@@ -16,6 +16,8 @@
   --warn-bg: #fff4d2;
   --radius: 14px;
   --display: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  /* 小さい見出し用。丸ゴシックの太字は、画数の多い漢字が小さいとつぶれて読みにくい */
+  --head: "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
   --body: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
 }
 *, ::before, ::after { box-sizing: border-box; }
@@ -38,7 +40,7 @@ small { font-size: .8rem; font-weight: 400; color: var(--sub); }
 
 /* ---- 部品 */
 .card { background: var(--card); border-radius: var(--radius); padding: 20px; }
-.card h2, .section-title { font: 800 1.15rem/1.4 var(--display); }
+.card h2, .section-title { font: 700 1.15rem/1.4 var(--head); }
 .card > h2 { margin-bottom: 10px; }
 .card.stack > h2 { margin-bottom: -8px; }
 .section-title { margin-bottom: 12px; }
@@ -49,7 +51,7 @@ h1.section-title { font-size: 1.4rem; margin-bottom: 0; }
 .error { font-size: .9rem; line-height: 1.6; color: var(--danger); font-weight: 600; }
 .warn { font-size: .9rem; line-height: 1.6; background: var(--warn-bg); border-radius: 10px; padding: 10px 14px; }
 .empty { text-align: center; color: var(--sub); padding: 40px 16px; }
-.empty h1 { font: 800 1.15rem/1.5 var(--display); color: var(--text); margin-bottom: 6px; }
+.empty h1 { font: 700 1.15rem/1.5 var(--head); color: var(--text); margin-bottom: 6px; }
 .btn, .btn-sub { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 22px; border-radius: 12px; font-weight: 700; line-height: 1.4; text-decoration: none; text-align: center; border: 2px solid var(--navy); }
 .btn { background: var(--navy); color: #fff; }
 .btn:hover:not(:disabled) { background: var(--navy-2); border-color: var(--navy-2); }
@@ -87,7 +89,7 @@ label small, legend small, .label small { margin-left: 8px; }
 .top-badge form { display: grid; gap: 10px; margin-top: 20px; }
 .top-badge input { font: 800 1.35rem/1.3 var(--display); letter-spacing: .04em; text-align: center; min-height: 60px; }
 .history { margin-top: 36px; }
-.history h2 { font: 800 1.05rem/1.4 var(--display); margin-bottom: 10px; }
+.history h2 { font: 700 1.05rem/1.4 var(--head); margin-bottom: 10px; }
 .history ul { background: #fff; border-radius: var(--radius); }
 .history li { display: flex; align-items: center; padding-right: 6px; }
 .history li + li { border-top: 1px solid var(--line); }
@@ -101,7 +103,7 @@ label small, legend small, .label small { margin-left: 8px; }
 .ev-head { position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff; padding-top: env(safe-area-inset-top); }
 .ev-bar { max-width: 760px; margin: 0 auto; display: flex; align-items: center; gap: 4px; padding: 6px 12px 6px 4px; }
 .ev-home { display: grid; place-items: center; width: 44px; height: 44px; color: #fff; flex: none; border-radius: 10px; }
-.ev-title { flex: 1; min-width: 0; font: 800 1rem/1.35 var(--display); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ev-title { flex: 1; min-width: 0; font: 700 1.1rem/1.35 var(--head); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .chip { display: flex; align-items: center; gap: 8px; max-width: 42%; min-height: 40px; padding: 4px 12px 4px 4px; border-radius: 99px; background: var(--navy-2); color: #fff; font-size: .85rem; font-weight: 700; line-height: 1.3; text-decoration: none; }
 .chip .avatar { width: 32px; height: 32px; }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -117,14 +119,14 @@ label small, legend small, .label small { margin-left: 8px; }
 
 /* ---- 開催概要 */
 .card.when h2 { font-size: 1.45rem; margin-bottom: 12px; text-wrap: balance; word-break: auto-phrase; }
-.when-date { font: 800 1.1rem/1.5 var(--display); display: flex; flex-wrap: wrap; gap: 0 14px; }
+.when-date { font: 700 1.1rem/1.5 var(--head); display: flex; flex-wrap: wrap; gap: 0 14px; }
 .when-date strong { font-weight: 800; }
 .when-venue { display: flex; gap: 8px; margin-top: 10px; }
 .when-venue .glyph { margin-top: .25em; color: var(--sub); }
 .schedule li { display: grid; grid-template-columns: 5.4em minmax(0, 1fr); gap: 12px; padding: 12px 0; }
 .schedule li + li { border-top: 1px solid var(--line); }
 .schedule li:last-child { padding-bottom: 0; }
-.schedule-time { font: 800 1rem/1.75 var(--display); font-variant-numeric: tabular-nums; }
+.schedule-time { font: 700 1rem/1.75 var(--head); font-variant-numeric: tabular-nums; }
 .schedule .rich { font-size: .9rem; color: var(--sub); line-height: 1.65; }
 .notes { background: var(--warn-bg); }
 
@@ -146,7 +148,7 @@ label small, legend small, .label small { margin-left: 8px; }
 .people li { display: flex; gap: 14px; background: #fff; border-radius: var(--radius); padding: 14px 16px; }
 .people li > div { min-width: 0; flex: 1; align-self: center; }
 .people .avatar { width: 56px; height: 56px; }
-.people h3 { font: 800 1.08rem/1.45 var(--display); }
+.people h3 { font: 700 1.08rem/1.45 var(--head); }
 .people h3 small { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 99px; background: var(--paper); font: 700 .75rem/1.7 var(--body); }
 .people .rich { font-size: .92rem; line-height: 1.65; }
 
@@ -155,7 +157,7 @@ label small, legend small, .label small { margin-left: 8px; }
 .profile-preview .avatar { width: 96px; height: 96px; padding: 10px; border-radius: 0; }
 .profile-preview img.avatar { background: var(--c); border-radius: 0; padding: 0; }
 .profile-preview strong { font: 800 1.35rem/1.3 var(--display); color: var(--ink); padding: 10px 16px 10px 0; min-width: 0; }
-.icon-field legend { float: left; width: 100%; font: 800 1.15rem/1.4 var(--display); }
+.icon-field legend { float: left; width: 100%; font: 700 1.15rem/1.4 var(--head); }
 .icon-field legend + * { clear: both; }
 .icon-field legend small { font-family: var(--body); }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--paper); border-radius: 12px; padding: 4px; }
