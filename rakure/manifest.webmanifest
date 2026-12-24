@@ -1,0 +1,10 @@
+{
+  "name": "ラクレ", "short_name": "ラクレ", "description": "模擬店のための簡単レジ", "lang": "ja",
+  "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#eff5f3", "theme_color": "#eff5f3",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

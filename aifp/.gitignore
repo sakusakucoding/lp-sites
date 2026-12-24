@@ -1,0 +1,9 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# 自分の家計の実データ・書き出しファイルは絶対に入れない
+/private/
+*.aifp.json
