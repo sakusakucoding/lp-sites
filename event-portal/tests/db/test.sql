@@ -74,6 +74,15 @@ select pg_temp.eq(public.evp_post_message('00000000-0000-0000-0000-00000000000a'
 select pg_temp.eq((select count(*) from public.evp_messages), 1::bigint, '再送は増えない');
 select pg_temp.eq((select chat_rev from public.evp_events where code = 'event-a'), 1::bigint, '投稿で rev が増える');
 select pg_temp.eq((select chat_rev from public.evp_events where code = 'event-b'), 0::bigint, '別イベントの rev は動かない');
+-- ♡：1人1つ。別イベントの参加者は付けられない。投稿を消すと一緒に消える
+begin;
+insert into public.evp_reactions (event_id, message_id, participant_id) values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000a1');
+select pg_temp.eq((select chat_rev from public.evp_events where code = 'event-a'), 2::bigint, '♡で rev が増える');
+select pg_temp.fails($q$insert into public.evp_reactions (event_id, message_id, participant_id) values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000a1')$q$, '23505');
+select pg_temp.fails($q$insert into public.evp_reactions (event_id, message_id, participant_id) values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000b1')$q$, '23503');
+delete from public.evp_messages where id = '00000000-0000-0000-0000-0000000000f1';
+select pg_temp.eq((select count(*) from public.evp_reactions), 0::bigint, '投稿と一緒に♡も消える');
+rollback;
 do $$ begin for i in 1..4 loop perform public.evp_post_message('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), 'x'); end loop; end $$;
 select pg_temp.eq(public.evp_post_message('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1', gen_random_uuid(), 'x'), 'too_fast', '連続投稿');
 update public.evp_participants set hidden = true where id = '00000000-0000-0000-0000-0000000000a1';
