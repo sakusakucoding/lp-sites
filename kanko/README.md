@@ -52,7 +52,7 @@ Supabase プロジェクト `kanko`（`gmiwgvjyfberzxugolce`）を使ってい�
 | RPC | `toggle_mark` | イキタイ / イッタの切り替え |
 | RPC | `submit_contact` | お問い合わせの送信 |
 
-端末側（localStorage）に残すのは、いいね用の端末ID（`kanko.voterId`）、自分の投稿の削除用トークン（`kanko.owned`）、旅人IDの引き継ぎコード（`kanko.traveler.v1`）だけです。
+端末側（localStorage）に残すのは、いいね用の端末ID（`kanko.voterId`）、自分の投稿の削除用トークン（`kanko.owned`）、旅人IDの引き継ぎコード（`kanko.traveler.v1`、作成中だけ `kanko.traveler.pending.v1`）だけです。端末に保存できないときは旅人IDを作らず、対処方法を案内します。
 
 ## 公開
 

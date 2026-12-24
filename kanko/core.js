@@ -40,7 +40,8 @@
   const shortPref = p => (p === '北海道' ? p : p.replace(/[都府県]$/, ''));
   const store = {
     get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
-    set(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} },
+    // 保存できたら true（プライベートブラウズや容量不足では false）
+    set(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch { return false; } },
     remove(key) { try { localStorage.removeItem(key); } catch {} },
   };
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
@@ -74,6 +75,9 @@
    *  - 初めてイキタイ/イッタを押したときに自動で作成（会員登録なし）
    * ===================================================================== */
   const KEY_TRAVELER = 'kanko.traveler.v1';
+  const KEY_PENDING = 'kanko.traveler.pending.v1'; // 作成中のコード。途中で失敗しても同じ旅人でやり直すために先に保存する
+  const isInvalidCode = e => /invalid code/.test(String(e && e.message));
+  const storageError = () => Object.assign(new Error('storage unavailable'), { code: 'storage' });
   const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 0/O, 1/I/L など紛らわしい文字は除外
   const newSecret = () => {
     const bytes = crypto.getRandomValues(new Uint8Array(20));
@@ -87,6 +91,8 @@
     profile: store.get(KEY_TRAVELER), // { secret, publicId, nickname, createdAt }
     marks: new Map(),                 // spotId -> { want: Date|null, went: Date|null }
     loaded: false,
+    saved: true,                      // false = この端末に保存できていない（ページを閉じると復元にコードが必要）
+    creating: null,                   // 作成中の Promise（同時に押されても1人だけ作る）
 
     get exists() { return !!(this.profile && this.profile.secret); },
     has(spotId, kind) { const m = this.marks.get(spotId); return !!(m && m[kind]); },
@@ -95,7 +101,7 @@
 
     applyCard(card, secret) {
       this.profile = { secret: normalizeCode(secret), publicId: card.public_id, nickname: card.nickname, createdAt: card.created_at };
-      store.set(KEY_TRAVELER, this.profile);
+      this.save();
       this.marks = new Map();
       (card.marks || []).forEach(m => {
         const e = this.marks.get(m.spot_id) || { want: null, went: null };
@@ -106,20 +112,54 @@
       this.emit();
     },
 
+    // この端末に保存する。保存できたかを返す
+    save() {
+      this.saved = store.set(KEY_TRAVELER, this.profile);
+      if (this.saved) store.remove(KEY_PENDING);
+      return this.saved;
+    },
+
     async load() {
-      if (!this.exists || !sb) { this.loaded = true; return; }
+      if (!sb) { this.loaded = true; return; }
+      if (!this.exists) { await this.resumePending(); this.loaded = true; return; }
       const { data, error } = await sb.rpc('my_card', { p_secret: this.profile.secret });
       if (error) {
         // サーバー側で削除済みなど：この端末の情報を消して新規扱いに
-        if (/invalid code/.test(error.message)) { store.remove(KEY_TRAVELER); this.profile = null; this.marks = new Map(); this.loaded = true; this.emit(); return; }
+        if (isInvalidCode(error)) { store.remove(KEY_TRAVELER); this.profile = null; this.marks = new Map(); this.loaded = true; this.emit(); return; }
         throw error;
       }
       this.applyCard(data, this.profile.secret);
     },
 
-    async ensure() {
-      if (this.exists) return;
-      const secret = newSecret();
+    // 前回の作成が途中で切れていて、サーバー側にはできていた場合に引き取る
+    async resumePending() {
+      const secret = store.get(KEY_PENDING);
+      if (!secret) return false;
+      const { data, error } = await sb.rpc('my_card', { p_secret: secret });
+      if (error && !isInvalidCode(error)) throw error;
+      if (error || !data) return false;
+      this.applyCard(data, secret);
+      return true;
+    },
+
+    ensure() {
+      if (this.exists) return Promise.resolve();
+      if (!this.creating) this.creating = this.create().finally(() => { this.creating = null; });
+      return this.creating;
+    },
+
+    async create() {
+      // 別のタブですでに作られていれば、それを使う
+      const stored = store.get(KEY_TRAVELER);
+      if (stored && stored.secret) {
+        this.profile = stored;
+        await this.load();
+        if (this.exists) return;
+      }
+      if (await this.resumePending()) return;
+      // 先にコードを保存する。保存できない端末では、訪問のたびに別の旅人が増えるので作らない
+      const secret = store.get(KEY_PENDING) || newSecret();
+      if (!store.set(KEY_PENDING, secret)) throw storageError();
       const { data, error } = await sb.rpc('register_traveler', { p_secret: secret, p_nickname: null });
       if (error) throw error;
       this.applyCard(data, secret);
@@ -156,8 +196,8 @@
       if (!this.exists) return;
       const { error } = await sb.rpc('delete_traveler', { p_secret: this.profile.secret });
       if (error && !/invalid code/.test(error.message)) throw error;
-      store.remove(KEY_TRAVELER);
-      this.profile = null; this.marks = new Map();
+      store.remove(KEY_TRAVELER); store.remove(KEY_PENDING);
+      this.profile = null; this.marks = new Map(); this.saved = true;
       this.emit();
     },
 

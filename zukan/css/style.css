@@ -346,6 +346,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .map-stage { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
 .leaflet-host { position: absolute; inset: 0; background: #0d1210; }
+.map-fallback {
+  position: absolute; inset: 0; margin: 0; padding: 24px; display: grid; place-items: center; text-align: center;
+  color: var(--ink-2); font-size: .88rem; pointer-events: none;
+}
+.map-fallback[hidden] { display: none; }
+@media (min-width: 901px) { .map-stage:has(.map-focus:not([hidden])) .map-fallback { padding-right: 350px; } }
+/* 地図を出せないときは、地図にしか効かない操作を隠す */
+.map-section[data-map="failed"] :is(.map-legend, .region-chips) { display: none; }
 .map-legend {
   position: absolute; left: 14px; bottom: 14px; z-index: 500;
   display: flex; gap: 14px; padding: 8px 14px; border-radius: 999px;
@@ -609,6 +617,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .meet-none { padding: 14px 16px; border-radius: 12px; border: 1px dashed var(--line); font-size: .82rem; color: var(--ink-2); }
 .tag.fac { color: var(--bg); background: var(--ink); border-color: transparent; }
 .mini-map { height: 220px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+.mini-map.no-map { height: auto; padding: 14px 16px; font-size: .84rem; color: var(--ink-2); }
+.mini-map.no-map ul { margin: 0; padding: 0; list-style: none; }
+.mini-map.no-map li::before { content: "◎ "; color: var(--ink-3); }
 .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
 .modal-nav { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); font-size: .82rem; color: var(--ink-2); }
 .modal-nav button:hover { color: var(--ink); }

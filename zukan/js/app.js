@@ -1,17 +1,17 @@
-(async () => {
+(() => {
   "use strict";
 
-  // Supabase からの読み込みを待つ（失敗時は data.js のデータを使う）
-  await window.ZUKAN_READY;
-  const ds = document.getElementById("dataSource");
-  if (ds) ds.textContent = window.ZUKAN_SOURCE === "supabase" ? " · Data: Supabase" : " · Data: local";
-
-  const SPECIES = window.SPECIES;
-  const FACILITIES = window.FACILITIES;
+  // まず同梱データ（data.js）で表示し、Supabase のデータは届いてから差し替える（末尾の「データの差し替え」）
+  let SPECIES, FACILITIES, BY_ID, FAC_BY_ID, FAC_OF;
+  function readData() {
+    SPECIES = window.SPECIES;
+    FACILITIES = window.FACILITIES;
+    BY_ID = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
+    FAC_BY_ID = Object.fromEntries(FACILITIES.map((f) => [f.id, f]));
+    FAC_OF = Object.fromEntries(SPECIES.map((s) => [s.id, FACILITIES.filter((f) => f.species.includes(s.id))]));
+  }
+  readData();
   const KIND = window.FACILITY_KIND;
-  const BY_ID = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
-  const FAC_BY_ID = Object.fromEntries(FACILITIES.map((f) => [f.id, f]));
-  const FAC_OF = Object.fromEntries(SPECIES.map((s) => [s.id, FACILITIES.filter((f) => f.species.includes(s.id))]));
   const TYPE_LABEL = { reptile: "爬虫類", amphibian: "両生類" };
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -108,19 +108,21 @@
     };
     requestAnimationFrame(step);
   }
-  const nRep = SPECIES.filter((s) => s.type === "reptile").length;
-  const nAmp = SPECIES.length - nRep;
-  const nSpots = SPECIES.reduce((a, s) => a + s.spots.length, 0);
-  countUp($("#statAll"), SPECIES.length);
-  countUp($("#statRep"), nRep);
-  countUp($("#statAmp"), nAmp);
-  countUp($("#statFac"), FACILITIES.length);
-  $("#wildCount").textContent = nSpots;
-  $("#facCount").textContent = FACILITIES.length;
-  $$("[data-count]").forEach((el) => {
-    const k = el.dataset.count;
-    el.textContent = k === "all" ? SPECIES.length : k === "reptile" ? nRep : nAmp;
-  });
+  function renderCounts() {
+    const nRep = SPECIES.filter((s) => s.type === "reptile").length;
+    const nAmp = SPECIES.length - nRep;
+    countUp($("#statAll"), SPECIES.length);
+    countUp($("#statRep"), nRep);
+    countUp($("#statAmp"), nAmp);
+    countUp($("#statFac"), FACILITIES.length);
+    $("#wildCount").textContent = SPECIES.reduce((a, s) => a + s.spots.length, 0);
+    $("#facCount").textContent = FACILITIES.length;
+    $$("[data-count]").forEach((el) => {
+      const k = el.dataset.count;
+      el.textContent = k === "all" ? SPECIES.length : k === "reptile" ? nRep : nAmp;
+    });
+  }
+  renderCounts();
 
   const HERO_IDS = ["osansho", "ishikawa", "kinobori", "moriao", "akahara", "aoumigame"];
   const heroSlides = $("#heroSlides");
@@ -237,22 +239,19 @@
   const JAPAN = window.REGIONS[0].bounds;
   const BUILDING_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"/><path d="M5 10v9M9.7 10v9M14.3 10v9M19 10v9M3 20h18"/></svg>';
 
-  const map = L.map("leafletMap", { zoomSnap: 0.25, scrollWheelZoom: false, minZoom: 4, maxZoom: 13 });
-  L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 19 }).addTo(map);
-  map.fitBounds(JAPAN, { padding: [10, 10] });
-  map.on("click", () => clearFocus());
-  // ホイールズームは地図をクリックしてから有効化（ページスクロールを妨げない）
-  map.on("focus", () => map.scrollWheelZoom.enable());
-  map.on("blur", () => map.scrollWheelZoom.disable());
+  // Leaflet は外部から非同期で読み込む。届くまで（届かなくても）一覧や分類は使えるようにし、
+  // map が null の間は地図の操作だけを飛ばす
+  let map = null;
+  let layer = null;
+  let wildMarkers = [];
+  let facMarkers = [];
 
   const pinIcon = (type) => L.divIcon({ className: "", html: `<div class="pin ${type}"></div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
   const facIcon = () => L.divIcon({ className: "", html: `<div class="fpin">${BUILDING_SVG}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
-  const layer = L.layerGroup().addTo(map);
 
-  /* 自然で会える地点 */
-  const wildMarkers = [];
-  SPECIES.forEach((sp) => {
-    sp.spots.forEach(([lat, lng, place]) => {
+  function buildMarkers() {
+    /* 自然で会える地点 */
+    wildMarkers = SPECIES.flatMap((sp) => sp.spots.map(([lat, lng, place]) => {
       const m = L.marker([lat, lng], { icon: pinIcon(sp.type), title: `${sp.name}（${place}）`, riseOnHover: true });
       m.bindPopup(() => {
         const wrap = document.createElement("div");
@@ -263,26 +262,68 @@
         return wrap;
       }, { minWidth: 220, maxWidth: 220 });
       m.on("click", () => focusSpecies(sp.id, false));
-      wildMarkers.push({ sp, marker: m });
+      return { sp, marker: m };
+    }));
+    /* 施設 */
+    facMarkers = FACILITIES.map((f) => {
+      const m = L.marker([f.lat, f.lng], { icon: facIcon(), title: f.name, riseOnHover: true });
+      m.on("click", (e) => { L.DomEvent.stopPropagation(e); focusFacility(f.id, false); });
+      return { f, marker: m };
     });
-  });
+  }
 
-  /* 施設 */
-  const facMarkers = FACILITIES.map((f) => {
-    const m = L.marker([f.lat, f.lng], { icon: facIcon(), title: f.name, riseOnHover: true });
-    m.on("click", (e) => { L.DomEvent.stopPropagation(e); focusFacility(f.id, false); });
-    return { f, marker: m };
-  });
+  const mapFallback = $("#mapFallback");
+  function setMapStatus(status) { // loading | ready | failed
+    $(".map-section").dataset.map = status;
+    mapFallback.hidden = status === "ready";
+    if (status === "failed") mapFallback.textContent = "地図を読み込めませんでした。一覧と分類、各種の詳細はそのまま使えます。";
+  }
+
+  function initMap() {
+    if (map) return;
+    map = L.map("leafletMap", { zoomSnap: 0.25, scrollWheelZoom: false, minZoom: 4, maxZoom: 13 });
+    L.tileLayer(TILE_URL, { attribution: TILE_ATTR, maxZoom: 19 }).addTo(map);
+    map.fitBounds(JAPAN, { padding: [10, 10] });
+    map.on("click", () => clearFocus());
+    // ホイールズームは地図をクリックしてから有効化（ページスクロールを妨げない）
+    map.on("focus", () => map.scrollWheelZoom.enable());
+    map.on("blur", () => map.scrollWheelZoom.disable());
+    map.on("zoomend moveend layeradd", paintPins);
+    window.addEventListener("resize", () => map.invalidateSize());
+    layer = L.layerGroup().addTo(map);
+    buildMarkers();
+    setMapStatus("ready");
+    applyMapFilter();
+    // 地図が届く前に選ばれていた種・施設へ移動
+    if (state.focus) flyToSpecies(state.focus);
+    else if (state.facFocus) flyToFacility(state.facFocus);
+    else if (state.facSpecies) flyToFacilitiesOf(state.facSpecies);
+  }
+
+  /* 地図の移動（地図がないときは何もしない） */
+  function flyToArea(bounds, opt) { if (map) map.flyToBounds(bounds, opt); }
+  function flyToSpecies(id) {
+    if (!map) return;
+    const { spots } = BY_ID[id];
+    const b = L.latLngBounds(spots.map((s) => [s[0], s[1]]));
+    map.flyToBounds(b.pad(0.4), { maxZoom: spots.length === 1 ? 9 : 7, duration: 1.2, padding: [40, 40] });
+  }
+  function flyToFacility(id) {
+    const f = FAC_BY_ID[id];
+    if (map) map.flyTo([f.lat, f.lng], 9, { duration: 1.2 });
+  }
+  function flyToFacilitiesOf(spId) {
+    if (map) map.flyToBounds(L.latLngBounds(FAC_OF[spId].map((f) => [f.lat, f.lng])).pad(0.3), { maxZoom: 8, duration: 1.2, padding: [40, 40] });
+  }
 
   function applyMapFilter() {
-    layer.clearLayers();
     if (state.mode === "wild") {
-      wildMarkers.forEach(({ sp, marker }) => { if (typeOk(sp.id)) layer.addLayer(marker); });
       if (state.focus && !typeOk(state.focus)) clearFocus();
-    } else {
-      facMarkers.forEach(({ f, marker }) => { if (facVisible(f)) layer.addLayer(marker); });
-      if (state.facFocus && !facVisible(FAC_BY_ID[state.facFocus])) clearFocus();
-    }
+    } else if (state.facFocus && !facVisible(FAC_BY_ID[state.facFocus])) clearFocus();
+    if (!map) return;
+    layer.clearLayers();
+    if (state.mode === "wild") wildMarkers.forEach(({ sp, marker }) => { if (typeOk(sp.id)) layer.addLayer(marker); });
+    else facMarkers.forEach(({ f, marker }) => { if (facVisible(f)) layer.addLayer(marker); });
     paintPins();
   }
 
@@ -315,7 +356,7 @@
     b.addEventListener("click", () => {
       $$(".chip", chips).forEach((c) => c.classList.toggle("active", c === b));
       clearFocus();
-      map.flyToBounds(r.bounds, { padding: [20, 20], duration: 1.1 });
+      flyToArea(r.bounds, { padding: [20, 20], duration: 1.1 });
     });
     chips.appendChild(b);
   });
@@ -396,10 +437,7 @@
     const facBtn = $("[data-fac-of]", focusBox);
     if (facBtn) facBtn.addEventListener("click", () => showFacilitiesFor(id));
 
-    if (fly) {
-      const b = L.latLngBounds(sp.spots.map((s) => [s[0], s[1]]));
-      map.flyToBounds(b.pad(0.4), { maxZoom: sp.spots.length === 1 ? 9 : 7, duration: 1.2, padding: [40, 40] });
-    }
+    if (fly) flyToSpecies(id);
   }
 
   function focusFacility(id, fly) {
@@ -433,7 +471,7 @@
     });
     $(".map-focus-close", focusBox).addEventListener("click", () => clearFocus());
 
-    if (fly) map.flyTo([f.lat, f.lng], 9, { duration: 1.2 });
+    if (fly) flyToFacility(id);
   }
 
   function clearFocus() {
@@ -441,12 +479,9 @@
     state.facFocus = null;
     focusBox.hidden = true;
     $$("[data-id]", mapList).forEach((el) => el.classList.remove("active"));
-    map.closePopup();
+    if (map) map.closePopup();
     paintPins();
   }
-
-  map.on("zoomend moveend layeradd", paintPins);
-  window.addEventListener("resize", () => map.invalidateSize());
 
   /* ---------- モード切り替え（自然／施設） ---------- */
   const TEXT = {
@@ -477,7 +512,7 @@
       renderSpeciesFilter();
       renderMapList();
       applyMapFilter();
-      map.flyToBounds(JAPAN, { padding: [10, 10], duration: 1 });
+      flyToArea(JAPAN, { padding: [10, 10], duration: 1 });
     });
     box.appendChild(pill);
   }
@@ -494,7 +529,7 @@
     renderMapList();
     applyMapFilter();
     resetChips();
-    if (!keepView) map.flyToBounds(JAPAN, { padding: [10, 10], duration: 0.8 });
+    if (!keepView) flyToArea(JAPAN, { padding: [10, 10], duration: 0.8 });
   }
   $$(".mode-card").forEach((c) => c.addEventListener("click", () => setMode(c.dataset.mode)));
   $$("[data-mode-link]").forEach((a) => a.addEventListener("click", () => setMode(a.dataset.modeLink)));
@@ -512,7 +547,7 @@
     const fs = FAC_OF[spId];
     setTimeout(() => {
       if (fs.length === 1) focusFacility(fs[0].id, true);
-      else map.flyToBounds(L.latLngBounds(fs.map((f) => [f.lat, f.lng])).pad(0.3), { maxZoom: 8, duration: 1.2, padding: [40, 40] });
+      else flyToFacilitiesOf(spId);
     }, 450);
   }
 
@@ -529,6 +564,8 @@
   const modal = $("#modal");
   let miniMap = null;
   let lastFocus = null;
+  let openId = null;         // 詳細を表示中の種
+  let pendingData = false;   // 詳細を閉じてから反映するデータがあるか
 
   function facRowsHtml(sp) {
     const fs = FAC_OF[sp.id];
@@ -548,6 +585,7 @@
 
   function openModal(id) {
     const sp = BY_ID[id];
+    openId = id;
     const list = visible().some((s) => s.id === id) ? visible() : SPECIES;
     const idx = list.findIndex((s) => s.id === id);
     const prev = list[(idx - 1 + list.length) % list.length];
@@ -601,17 +639,7 @@
     $(".modal-body", modal).scrollTop = 0;
     $(".modal-panel", modal).scrollTop = 0;
 
-    if (miniMap) { miniMap.remove(); miniMap = null; }
-    miniMap = L.map("miniMap", { zoomControl: false, attributionControl: false, scrollWheelZoom: false, dragging: !L.Browser.mobile });
-    L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(miniMap);
-    const pts = sp.spots.map((s) => {
-      L.marker([s[0], s[1]], { icon: pinIcon(sp.type) }).bindTooltip(s[2], { direction: "top", offset: [0, -8] }).addTo(miniMap);
-      return [s[0], s[1]];
-    });
-    requestAnimationFrame(() => {
-      miniMap.invalidateSize();
-      miniMap.fitBounds(L.latLngBounds(pts).pad(0.6), { maxZoom: pts.length === 1 ? 8 : 6 });
-    });
+    renderMiniMap(sp);
 
     $("[data-goto-map]", modal).addEventListener("click", () => {
       closeModal();
@@ -627,12 +655,37 @@
     $(".modal-close", modal).focus();
   }
 
+  function renderMiniMap(sp) {
+    if (miniMap) { miniMap.remove(); miniMap = null; }
+    const host = $("#miniMap");
+    if (!map) { // 地図が使えないときは地名だけを出す
+      host.classList.add("no-map");
+      host.innerHTML = `<ul>${sp.spots.map((s) => `<li>${esc(s[2])}</li>`).join("")}</ul>`;
+      return;
+    }
+    host.classList.remove("no-map");
+    host.innerHTML = "";
+    const mm = miniMap = L.map(host, { zoomControl: false, attributionControl: false, scrollWheelZoom: false, dragging: !L.Browser.mobile });
+    L.tileLayer(TILE_URL, { maxZoom: 19 }).addTo(mm);
+    const pts = sp.spots.map((s) => {
+      L.marker([s[0], s[1]], { icon: pinIcon(sp.type) }).bindTooltip(s[2], { direction: "top", offset: [0, -8] }).addTo(mm);
+      return [s[0], s[1]];
+    });
+    requestAnimationFrame(() => {
+      if (miniMap !== mm) return; // 描画前に閉じられた・次の種へ移った
+      mm.invalidateSize();
+      mm.fitBounds(L.latLngBounds(pts).pad(0.6), { maxZoom: pts.length === 1 ? 8 : 6 });
+    });
+  }
+
   function closeModal() {
     modal.hidden = true;
+    openId = null;
     document.body.classList.remove("lock");
     if (miniMap) { miniMap.remove(); miniMap = null; }
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
     lastFocus = null;
+    if (pendingData) { pendingData = false; applyNewData(); }
   }
   $$("[data-close]", modal).forEach((el) => el.addEventListener("click", closeModal));
   document.addEventListener("keydown", (e) => {
@@ -655,9 +708,62 @@
   setTab("all");
 
   /* ?sp=<id> で開いたときは、その種の詳細を表示（釣りゲームからのリンク用） */
-  const deepId = new URLSearchParams(location.search).get("sp");
-  if (deepId && BY_ID[deepId]) {
+  let deepId = new URLSearchParams(location.search).get("sp");
+  function openDeepLink() {
+    if (!deepId || !BY_ID[deepId]) return;
     $("#zukan").scrollIntoView();
     openModal(deepId);
+    deepId = null;
   }
+  openDeepLink();
+
+  /* =======================================================
+     地図ライブラリ（Leaflet）の到着を待って地図を出す
+     ======================================================= */
+  const leafletJs = $("#leafletJs");
+  function onLeaflet() {
+    try {
+      initMap();
+      if (openId) renderMiniMap(BY_ID[openId]);
+    } catch (e) {
+      console.warn("地図を表示できませんでした。", e);
+      map = null;
+      setMapStatus("failed");
+    }
+  }
+  setMapStatus("loading");
+  if (window.L) onLeaflet();
+  else if (leafletJs.dataset.failed) setMapStatus("failed");
+  else {
+    leafletJs.addEventListener("load", onLeaflet);
+    leafletJs.addEventListener("error", () => setMapStatus("failed"));
+    // 応答がないまま待たせない（あとから届けば、その時点で地図を出す）
+    setTimeout(() => { if (!map) setMapStatus("failed"); }, 10000);
+  }
+
+  /* =======================================================
+     データの差し替え（Supabase から届き、同梱データと違うときだけ描き直す）
+     ======================================================= */
+  const fingerprint = () => JSON.stringify([window.SPECIES, window.FACILITIES], (k, v) =>
+    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().filter((x) => v[x] || v[x] === 0).map((x) => [x, v[x]])) : v);
+
+  function applyNewData() {
+    readData();
+    photoCache.clear();
+    if ((state.focus && !BY_ID[state.focus]) || (state.facFocus && !FAC_BY_ID[state.facFocus])) clearFocus();
+    if (!BY_ID[state.facSpecies]) state.facSpecies = null;
+    renderCounts();
+    if (map) { layer.clearLayers(); buildMarkers(); }
+    renderSpeciesFilter();
+    setTab(state.tab);
+  }
+
+  const before = fingerprint();
+  window.ZUKAN_READY.then(() => {
+    const ds = $("#dataSource");
+    if (ds) ds.textContent = window.ZUKAN_SOURCE === "supabase" ? " · Data: Supabase" : " · Data: local";
+    if (fingerprint() === before) return;
+    if (modal.hidden) { applyNewData(); openDeepLink(); }
+    else pendingData = true; // 読んでいる途中の詳細は書き換えない
+  });
 })();

@@ -142,3 +142,7 @@
 
 .empty-note { text-align: center; color: var(--ink-mute); padding: 28px 16px; border: 1px dashed var(--line); border-radius: 14px; background: var(--surface); grid-column: 1 / -1; }
 .empty-note a { color: var(--accent); font-weight: 700; }
+
+/* 端末に保存できないときの案内 */
+.tc-alert { margin: 0; padding: 14px 16px; border-radius: 10px; background: #fff1f0; border: 1px solid #d9534f; color: #7a1f1b; font-size: 14px; line-height: 1.7; }
+.tc-alert .tc-inline { margin-top: 10px; }
