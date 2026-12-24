@@ -21,7 +21,7 @@ function Intro() {
     <main className="page">
       <span className="brand">AIFP</span>
       <h1 className="h1">これからの暮らしに、いつ、いくら必要かを試算します</h1>
-      <p>17問ほどの質問に答えると、一生分の収入と支出を1年ごとの表にします。「わからない」を選んでも、平均的な数字で計算できます。</p>
+      <p>17問ほど（回答によって増減します）の質問に答えると、一生分の収入と支出を1年ごとの表にします。「わからない」を選んでも、平均的な数字で計算できます。</p>
       <div className="card">
         <h2 className="h2">わかること</h2>
         <ul className="list-disc pl-5">

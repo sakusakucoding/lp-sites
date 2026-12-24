@@ -28,7 +28,7 @@ export function Quiz({ a }: { a: Answers }) {
       <div className="flex flex-col gap-2">
         <div className="row sub">
           <span>{q.section}</span>
-          <span className="num">{index + 1} / {list.length}</span>
+          <span className="num">{index + 1} / {list.length}<span className="sub">（回答により質問数が変わります）</span></span>
         </div>
         <div className="progress" role="progressbar" aria-label="進み具合" aria-valuenow={index + 1} aria-valuemin={1} aria-valuemax={list.length}>
           <div style={{ width: `${((index + 1) / list.length) * 100}%` }} />

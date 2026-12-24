@@ -5,6 +5,7 @@ import { emptyAnswers, parseSaved, type Answers } from "../lib/answers.ts";
 const KEY = "aifp.v1";
 let current: Answers | undefined;
 let saveFailed = false;
+let deleteFailed = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((f) => f());
 
@@ -29,12 +30,20 @@ export function setAnswers(next: Answers | ((a: Answers) => Answers)) {
   }
   emit();
 }
-export function clearAnswers() {
-  current = emptyAnswers();
+/** 端末の保存を消せたときだけ回答を初期化して true。消せなかったときは回答をそのまま残して false */
+export function clearAnswers(): boolean {
   try {
     localStorage.removeItem(KEY);
-  } catch {}
+  } catch {
+    deleteFailed = true;
+    emit();
+    return false;
+  }
+  current = emptyAnswers();
+  saveFailed = false;
+  deleteFailed = false;
   emit();
+  return true;
 }
 const subscribe = (f: () => void) => {
   const other = (e: StorageEvent) => {
@@ -51,6 +60,7 @@ const subscribe = (f: () => void) => {
 };
 /** 読み込み前（サーバーでの描画時）は undefined */
 export const useAnswers = () => useSyncExternalStore(subscribe, load, () => undefined);
+export const useDeleteFailed = () => useSyncExternalStore(subscribe, () => deleteFailed, () => false);
 export const useSaveFailed = () => useSyncExternalStore(subscribe, () => saveFailed, () => false);
 
 export const setValue = (id: string, value: Answers["v"][string] | undefined, src: Answers["src"][string] = "exact") =>
