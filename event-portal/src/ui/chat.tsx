@@ -87,6 +87,13 @@ export function Chat({ code, initial, me }: { code: string; initial: Feed; me: {
     if (await load(n, true)) requestAnimationFrame(() => window.scrollBy(0, document.documentElement.scrollHeight - height));
   }
 
+  async function heart(id: string, on: boolean) {
+    // 返事を待たずに表示を変え、そのあとサーバーの内容に合わせ直す
+    setFeed((f) => ({ ...f, messages: f.messages.map((m) => (m.id === id ? { ...m, hearted: on, hearts: m.hearts + (on ? 1 : -1) } : m)) }));
+    await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, heart: on }) }).catch(() => {});
+    await load(limit, true);
+  }
+
   async function remove(id: string) {
     if (!window.confirm("この投稿を削除しますか？")) return;
     await fetch(url, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => {});
@@ -108,7 +115,16 @@ export function Chat({ code, initial, me }: { code: string; initial: Feed; me: {
                 <div>
                   <p className="chat-meta"><strong>{m.author.nickname}</strong><time dateTime={m.at}>{formatTime(m.at)}</time></p>
                   <RichText text={m.body} className="chat-body" />
-                  {m.mine ? <button type="button" className="chat-del" onClick={() => remove(m.id)}>削除</button> : null}
+                  <div className="chat-actions">
+                    {me && !me.hidden ? (
+                      <button type="button" className="chat-heart" aria-pressed={m.hearted} aria-label={`ハート ${m.hearts}件`} onClick={() => heart(m.id, !m.hearted)}>
+                        <Glyph name="heart" />{m.hearts || null}
+                      </button>
+                    ) : m.hearts ? (
+                      <span className="chat-heart" role="img" aria-label={`ハート ${m.hearts}件`}><Glyph name="heart" />{m.hearts}</span>
+                    ) : null}
+                    {m.mine ? <button type="button" className="chat-del" onClick={() => remove(m.id)}>削除</button> : null}
+                  </div>
                 </div>
               </div>
             </li>

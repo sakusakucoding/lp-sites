@@ -3,7 +3,7 @@ import { loadFeed } from "@/lib/chat";
 import { isUuid, len, LIMITS, text } from "@/lib/model";
 import { findEvent, getMe, hasTab } from "@/lib/viewer";
 
-// チャットの読み込み・投稿・削除。画面は数秒おきに GET し、rev が同じなら 204 だけを受け取る。
+// チャットの読み込み・投稿・削除・♡。画面は数秒おきに GET し、rev が同じなら 204 だけを受け取る。
 
 type Ctx = { params: Promise<{ code: string }> };
 const json = (body: unknown, status = 200) =>
@@ -53,6 +53,33 @@ export async function POST(req: Request, ctx: Ctx) {
     return fail("送れませんでした。もう一度お試しください。", 500);
   }
   return data === "ok" ? json({ ok: true }) : fail(...(POST_ERRORS[data as string] ?? ["送れませんでした。", 500]));
+}
+
+/** ♡を付ける・外す。同じ操作を何度送っても結果は同じ */
+export async function PUT(req: Request, ctx: Ctx) {
+  if (crossSite(req)) return fail("forbidden", 403);
+  const event = await chatEvent(ctx);
+  if (!event) return fail("このイベントのチャットは、いま開かれていません。", 404);
+  const input = (await req.json().catch(() => null)) as { id?: unknown; heart?: unknown } | null;
+  if (!isUuid(input?.id) || typeof input.heart !== "boolean") return fail("forbidden", 400);
+  const me = await getMe(event.id);
+  if (!me) return fail(...POST_ERRORS.not_registered);
+  if (me.hidden) return fail(...POST_ERRORS.hidden);
+  const hit = await db().rpc("evp_hit", { p_key: `heart:${me.id}`, p_limit: 60, p_window: 60 });
+  if (hit.data === false) return fail(...POST_ERRORS.too_fast);
+  // このイベントの、見えている投稿だけ
+  const target = await db().from("evp_messages").select("id, author:evp_participants!inner(hidden)")
+    .eq("id", input.id).eq("event_id", event.id).eq("hidden", false).eq("author.hidden", false).maybeSingle();
+  if (!target.data) return fail("この投稿はもうありません。", 404);
+  const row = { event_id: event.id, message_id: input.id, participant_id: me.id };
+  const { error } = input.heart
+    ? await db().from("evp_reactions").upsert(row, { onConflict: "message_id,participant_id", ignoreDuplicates: true })
+    : await db().from("evp_reactions").delete().match(row);
+  if (error) {
+    console.error("evp_reactions", error.message);
+    return fail("送れませんでした。もう一度お試しください。", 500);
+  }
+  return json({ ok: true });
 }
 
 /** 自分の投稿だけを消せる */

@@ -72,7 +72,7 @@ export const BLOCK_NAMES: Record<Block["type"], string> = {
   link: "リンク",
 };
 
-export type ChatMessage = { id: string; body: string; at: string; mine: boolean; author: Person };
+export type ChatMessage = { id: string; body: string; at: string; mine: boolean; author: Person; hearts: number; hearted: boolean };
 
 // ---- 検証
 
