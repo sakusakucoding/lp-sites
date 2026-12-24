@@ -1,0 +1,8 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# 走行の実データ（スクショ・FIT）は入れない
+*.fit
+/samples/
