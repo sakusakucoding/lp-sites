@@ -9,6 +9,8 @@
 <meta name="theme-color" content="#a8dcef">
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
+  /* 外部CSS（Tailwind）が届かなくても、非選択のタブ・モーダルが同時に見えないようにする */
+  .hidden { display:none; }
   body { font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", system-ui, sans-serif; }
   .pill-on { background:#0f766e; color:#fff; border-color:#0f766e; }
   .tab-on { border-bottom:3px solid #0f766e; color:#0f766e; font-weight:700; }
@@ -33,6 +35,11 @@
     <button data-tab="report" class="tab flex-1 py-3 text-sm">📊 分析レポート</button>
     <button data-tab="cards" class="tab flex-1 py-3 text-sm">💬 2択質問カード</button>
   </nav>
+
+  <div id="savewarn" hidden role="alert" class="mt-3 rounded-lg border border-red-300 bg-red-50 text-red-900 text-sm p-3 space-y-2">
+    <p id="savewarn-msg"></p>
+    <div class="flex gap-2"><button id="savewarn-retry" class="border border-red-300 rounded-lg px-3 py-1 bg-white">もう一度保存する</button><button id="savewarn-export" class="border border-red-300 rounded-lg px-3 py-1 bg-white">控えをファイルに保存</button></div>
+  </div>
 
   <div id="notice" class="hidden mt-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm p-3"></div>
 
@@ -147,14 +154,45 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ---------- 保存（この端末の中だけ） ----------
+  // 書き込みに失敗したものは pending に残し、画面に「未保存」を出し続ける（再試行・控え保存つき）
+  const pending = {};
   const store = {
     get(k, d) { try { const v = localStorage.getItem('cpc_' + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
-    set(k, v) { try { localStorage.setItem('cpc_' + k, JSON.stringify(v)); } catch (_) {} },
-    del(k) { try { localStorage.removeItem('cpc_' + k); } catch (_) {} },
+    set(k, v) {
+      try { localStorage.setItem('cpc_' + k, JSON.stringify(v)); delete pending[k]; saveWarn(); return true; }
+      catch (_) { pending[k] = { del: false, v }; saveWarn(); return false; }
+    },
+    del(k) {
+      try { localStorage.removeItem('cpc_' + k); delete pending[k]; saveWarn(); return true; }
+      catch (_) { pending[k] = { del: true }; saveWarn(); return false; }
+    },
+    retry() {
+      Object.keys(pending).slice().forEach((k) => { const p = pending[k]; if (p.del) store.del(k); else store.set(k, p.v); });
+      return Object.keys(pending).length === 0;
+    },
   };
+  const LABELS = { log: '対話', report: 'レポート', memos: '2択カードのメモ', settings: '設定', daily: '利用回数' };
+  function saveWarn() {
+    const keys = Object.keys(pending), box = document.getElementById('savewarn');
+    if (!box) return;
+    box.hidden = keys.length === 0;
+    if (keys.length) document.getElementById('savewarn-msg').textContent =
+      '⚠ 保存できていません（' + keys.map((k) => LABELS[k] || k).join('・') + '）。このまま閉じる・再読み込みすると、直近の内容が消えたり、消したはずの内容が戻ったりします。端末の空き容量やプライベートブラウズの設定を確認して、「もう一度保存する」を押してください。';
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('savewarn-retry').addEventListener('click', () => { store.retry(); });
+    document.getElementById('savewarn-export').addEventListener('click', () => {
+      const out = {}; Object.keys(pending).forEach((k) => { if (!pending[k].del) out[k] = pending[k].v; });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+      a.download = 'compass-控え.json'; a.click(); URL.revokeObjectURL(a.href);
+    });
+    saveWarn();
+  });
   let settings = Object.assign({ nickname: '', mode: 'server', passcode: '', apiKey: '', model: '', auto: false, speak: true }, store.get('settings', {}));
   let log = store.get('log', []);          // [{role:'ai'|'user', text, topic}]
   let report = store.get('report', null);  // {report, hash, sample?}
+  let memos = store.get('memos', {});      // {index:{pick,memo}}
   let cooldownUntil = 0;
   let busy = false;
 
@@ -215,8 +253,9 @@
 
   // ---------- 回数の目安（サーバーが本番の判定。ここは表示と直接モード用） ----------
   function today() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
-  function dailyCount() { const d = store.get('daily', {}); return d.date === today() ? d.count : 0; }
-  function addDaily(n) { store.set('daily', { date: today(), count: Math.max(0, dailyCount() + n) }); }
+  let daily = store.get('daily', {});
+  function dailyCount() { return daily.date === today() ? daily.count : 0; }
+  function addDaily(n) { daily = { date: today(), count: Math.max(0, dailyCount() + n) }; store.set('daily', daily); }
 
   function refreshControls() {
     const now = Date.now();
@@ -518,7 +557,6 @@
 
   // ---------- タブ3：2択カード ----------
   function renderCards() {
-    const memos = store.get('memos', {});
     $('cards').innerHTML = CARDS.map((c, i) => {
       const m = memos[i] || {};
       return `<div class="border rounded-lg p-3 space-y-2">
@@ -530,12 +568,12 @@
       </div>`;
     }).join('');
     $('cards').querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
-      const memos = store.get('memos', {}); const i = b.dataset.i;
+      const i = b.dataset.i;
       memos[i] = Object.assign(memos[i] || {}, { pick: memos[i] && memos[i].pick === Number(b.dataset.pick) ? 0 : Number(b.dataset.pick) });
       store.set('memos', memos); renderCards();
     }));
     $('cards').querySelectorAll('[data-memo]').forEach((el) => el.addEventListener('change', () => {
-      const memos = store.get('memos', {}); const i = el.dataset.memo;
+      const i = el.dataset.memo;
       memos[i] = Object.assign(memos[i] || {}, { memo: el.value.slice(0, 200) });
       store.set('memos', memos);
     }));
