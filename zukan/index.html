@@ -8,7 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <!-- 地図（Leaflet）は表示を待たせないように読み込む。届かなくても図鑑・一覧は使える -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -140,6 +141,7 @@
       <aside class="map-list" id="mapList" aria-label="種の一覧"></aside>
       <div class="map-stage">
         <div id="leafletMap" class="leaflet-host" aria-label="日本地図"></div>
+        <p class="map-fallback" id="mapFallback" role="status">地図を読み込んでいます…</p>
         <div class="map-legend" id="mapLegend"></div>
         <div class="map-focus" id="mapFocus" hidden></div>
       </div>
@@ -213,7 +215,7 @@
     </div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script async id="leafletJs" src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" onerror="this.dataset.failed = 1"></script>
   <script src="js/data.js"></script>
   <script src="js/db.js"></script>
   <script src="js/app.js"></script>
