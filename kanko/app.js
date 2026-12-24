@@ -403,8 +403,9 @@
       } else if (kind === 'want' && r.active) {
         toast(`「${s.name}」をイキタイに追加しました`, { href: 'stamp.html#want', label: '一覧' });
       }
-    } catch {
-      toast('記録できませんでした。通信状況を確認してください');
+    } catch (ex) {
+      if (ex && ex.code === 'storage') toast('この端末に保存できないため、記録できませんでした', { href: 'stamp.html#traveler', label: '対処方法' });
+      else toast('記録できませんでした。通信状況を確認してください');
     } finally {
       markBusy.delete(key);
     }
@@ -600,7 +601,7 @@
     } catch (e) {
       console.warn('Supabase に接続できませんでした。サンプル表示に切り替えます。', e);
       loadOfflineSeed();
-      toast('サーバーに接続できないため、サンプルを表示しています');
+      $('#offline-note').hidden = false; // ボタンに重ならないよう、ページ上部に出す
     }
     renderAll();
   })();
