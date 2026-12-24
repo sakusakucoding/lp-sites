@@ -2,6 +2,8 @@
 const { chromium } = require("playwright");
 const { randomUUID } = require("node:crypto");
 const { mkdirSync } = require("node:fs");
+const { createClient } = require("@supabase/supabase-js");
+const { createServerClient } = require("@supabase/ssr");
 
 const { APP, SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_PUBLISHABLE_KEY, MAIL } = process.env;
 if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(SUPABASE_URL ?? "")) throw new Error("ローカルの Supabase 以外では実行しません");
@@ -26,6 +28,21 @@ async function rest(method, path, body) {
   return res.json();
 }
 const newCode = (name) => `${name}-${randomUUID().slice(0, 8)}`;
+
+/** そのアドレスにパスワードを付けて入る。返すのは、トークンと、アプリが読むのと同じ形の Cookie */
+async function passwordSession(email) {
+  const admin = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, { auth: { persistSession: false } }).auth.admin;
+  const password = randomUUID();
+  const { data } = await admin.listUsers({ perPage: 1000 });
+  const found = data.users.find((u) => u.email === email);
+  const saved = found ? await admin.updateUserById(found.id, { password }) : await admin.createUser({ email, password, email_confirm: true });
+  if (saved.error) throw saved.error;
+  const jar = new Map();
+  const cookies = { getAll: () => [], setAll: (list) => list.forEach((c) => c.value && jar.set(c.name, c.value)) };
+  const login = await createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { cookies }).auth.signInWithPassword({ email, password });
+  if (login.error) throw login.error;
+  return { session: login.data.session, cookies: [...jar].map(([name, value]) => ({ name, value, url: APP })) };
+}
 
 async function person(browser, options = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, locale: "ja-JP", timezoneId: "Asia/Tokyo", ...options });
@@ -52,4 +69,4 @@ async function main(work) {
   process.exit(failed ? 1 : 0);
 }
 
-module.exports = { APP, MAIL, SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_PUBLISHABLE_KEY, SHOTS, check, section, rest, newCode, person, main };
+module.exports = { APP, MAIL, SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_PUBLISHABLE_KEY, SHOTS, check, section, rest, newCode, passwordSession, person, main };

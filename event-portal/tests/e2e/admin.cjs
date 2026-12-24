@@ -1,6 +1,6 @@
 // 管理者側の受入確認（要件定義書 8章）
 const sharp = require("../../node_modules/sharp");
-const { APP, MAIL, SHOTS, check, section, rest, newCode, person, main } = require("./lib.cjs");
+const { APP, MAIL, SHOTS, check, section, rest, newCode, passwordSession, person, main } = require("./lib.cjs");
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
 const inbox = async () => (await (await fetch(`${MAIL}/api/v1/messages`)).json()).messages;
@@ -14,6 +14,19 @@ main(async (browser) => {
     await Promise.all([ad.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/admin/")), work()]);
     await ad.waitForTimeout(150);
   };
+
+  // 同じ Supabase をほかのアプリと使うと、管理者のアドレスにパスワードが付くことがある。
+  // 先に確かめる（パスワードを付けると、そのアドレスのログインがいったんすべて切れる）
+  section("パスワードで入ったログイン");
+  const other = await passwordSession("admin@example.com");
+  const thief = await person(browser);
+  await thief.context().addCookies(other.cookies);
+  await thief.goto(`${APP}/admin`);
+  check("管理者のアドレスでも、管理画面に入れない（Cookie を入れる）", thief.url() === `${APP}/admin/login`, thief.url());
+  await thief.context().clearCookies();
+  await thief.goto(`${APP}/admin/auth/callback#access_token=${other.session.access_token}&refresh_token=${other.session.refresh_token}`);
+  await thief.waitForURL((u) => u.pathname !== "/admin/auth/callback");
+  check("管理者のアドレスでも、管理画面に入れない（ログインの戻り先を使う）", thief.url() === `${APP}/admin/login?error=link`, thief.url());
 
   section("管理者ログイン");
   await ad.goto(`${APP}/admin`);

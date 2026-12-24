@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
-import { authClient, authEnv, isAdminEmail } from "@/lib/admin";
+import { authClient, authEnv, isAdminEmail, signedInByMail } from "@/lib/admin";
 import { hit, ipKey } from "@/lib/secret";
 
 export type LoginState = { email?: string; error?: string };
@@ -42,13 +42,13 @@ export async function verifyCode(email: string, _prev: { error?: string }, form:
   redirect("/admin");
 }
 
-/** メールのリンクに付いてきたトークンで、この端末をログイン状態にする。許可リストにない人は、すぐにログアウトさせる */
+/** メールのリンクに付いてきたトークンで、この端末をログイン状態にする。管理者でなければ、すぐにログアウトさせる */
 export async function acceptSession(accessToken: string, refreshToken: string): Promise<void> {
   const supabase = await authClient();
   const { data, error } = await supabase.auth.setSession({ access_token: String(accessToken), refresh_token: String(refreshToken) });
   if (error) redirect("/admin/login?error=link");
-  if (!isAdminEmail(data.user?.email)) {
-    await supabase.auth.signOut();
+  if (!isAdminEmail(data.user?.email) || !(await signedInByMail(supabase))) {
+    await supabase.auth.signOut({ scope: "local" }); // 管理者本人の、ほかの端末のログインは切らない
     redirect("/admin/login?error=link");
   }
   redirect("/admin");

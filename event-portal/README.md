@@ -8,8 +8,8 @@
 
 ## 公開するまで
 
-1. **Supabase のプロジェクトを用意する**。家族用のアプリとは分けることを強くすすめる（このアプリのサーバーは secret キーを使い、同じプロジェクトのすべてのデータを読み書きできるため）
-2. `supabase/migrations/` を適用する（`evp_` で始まるテーブル・関数と、非公開のバケット2つができる）。`supabase/seed.sql` は見本なので本番には入れない
+1. Supabase は「Digital Democracy」プロジェクトに同居する（子ども・家族のデータがある「private app」は避ける）。このアプリのサーバーは secret キーを使い、**同じプロジェクトのほかのサイトのデータも読み書きできる**。キーは Vercel の環境変数だけに置く
+2. `supabase/migrations/` を適用する（`evp_` で始まるテーブル・関数と、非公開のバケット2つができる）。`supabase/seed.sql` は見本なので本番には入れない。ほかのサイトの変更履歴もあるプロジェクトなので、**このフォルダから `supabase db reset --linked` をしない**（全部消える）
 3. **Vercel** で新しいプロジェクトを作り、Root Directory を `event-portal` にして、環境変数を入れる
 
    | 変数 | 中身 |
@@ -19,7 +19,7 @@
    | `SUPABASE_SECRET_KEY` | secret キー。**サーバーだけで使う。`NEXT_PUBLIC_` を付けない** |
    | `ADMIN_EMAILS` | 管理画面に入れるメールアドレス（カンマ区切り） |
 
-4. Supabase の Authentication → URL Configuration で、Site URL をサイトのURLにし、Redirect URLs に `https://<サイト>/admin/auth/callback` を足す
+4. Supabase の Authentication → URL Configuration で、Redirect URLs に `https://<サイト>/admin/auth/callback` を足す（Site URL は変えなくてよい）
 5. `/admin` からログインし、イベントを作って公開する
 
 Supabase の標準のメール送信は、1時間に送れる数がごく少なく、宛先もプロジェクトのメンバーに限られる。管理者がメンバー本人ならそのままで足りる。
@@ -31,13 +31,15 @@ Supabase の標準のメール送信は、1時間に送れる数がごく少な�
 - **登録は、同じ端末の同じブラウザでだけ編集できる**。LINE の中で開いた画面と Safari / Chrome は別のブラウザとして扱われるので、案内には「Safari や Chrome で開いてください」と添える（LINE で送るURLは、末尾に `?openExternalBrowser=1` を付けると標準のブラウザで開く）
 - iPhone の Safari は、7日ほど開かなかったサイトの履歴（localStorage）を消すことがある。イベントIDを入れ直せば開ける。参加者登録（Cookie）は残る
 - 名札モードの全画面・横向き固定は Android の Chrome などだけ。iPhone では、画面が縦のままでも横に置けば正しく読める向きに表示する。省電力モードでは画面が消えることがある
-- 無料プランの Supabase は、1週間使わないと止まる。公開したら `.github/workflows/supabase-keepalive.yml` に足す
+- 無料プランの Supabase は、1週間使われないと止まる。止まっていたら Supabase の画面で再開する
+- Supabase の地域がシドニーなので、Vercel の実行場所も合わせてある（`vercel.json` の `syd1`）。プロジェクトを移すときは一緒に変える
 
 ## 決めたこと
 
 | 項目 | 内容 |
 |---|---|
 | 本人の識別 | 登録したときに、推測できない印を httpOnly Cookie に入れる。DB にはイベントIDと混ぜたハッシュだけを置く。Supabase の匿名ログインは、同じIPからの回数に上限があり（初期値は1時間30回）、会場の共用Wi-Fiで登録が詰まるので使わない |
+| 管理者の判定 | 許可したアドレスで、メールのリンクかコードで入ったログインだけ。パスワードなど、ほかの入り方は通さない（Supabase を共有しているため） |
 | DB・画像・資料 | ブラウザから直接は読めない（RLS を有効にしてポリシーなし、権限も外す）。サーバーが「公開中か・本人か・管理者か」を確かめてから返す。資料は10分だけ有効なURLへ転送する |
 | イベントの分離 | 別イベントの参加者での投稿などは、複合外部キーで DB が拒む |
 | チャットの更新 | 見ているあいだ4秒おき（2分動きがなければ12秒おき）に確かめる。変わっていなければ中身は送らない。画面を閉じている・裏にあるときは止まる |
