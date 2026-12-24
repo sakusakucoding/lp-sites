@@ -134,6 +134,12 @@
 
   /* ====== 旅人ID・引き継ぎ ====== */
   let codeVisible = false;
+  let storageFailed = false; // 端末に保存できず、旅人IDを作れなかった
+  function showStorageFailed({ quiet = false } = {}) {
+    storageFailed = true;
+    renderTraveler();
+    if (!quiet) toast('この端末に保存できないため、記録できませんでした。下の「旅人ID」の案内をご覧ください');
+  }
   function renderTraveler() {
     const box = $('#traveler-card');
     if (mode === 'share') { $('#traveler').hidden = true; return; }
@@ -141,13 +147,17 @@
       box.innerHTML = `
         <p class="tc-help" style="font-size:14px;color:var(--ink-soft)">まだ旅人IDがありません。観光地の「イキタイ」「イッタ」を押すと自動で作られます。</p>
         <button class="btn btn-primary" data-act="create">今すぐ旅人IDを作る</button>
+        ${storageFailed ? `<p class="tc-alert" role="alert"><strong>この端末に保存できないため、旅人IDを作れませんでした。</strong><br>プライベートブラウズを解除する、ブラウザの設定でサイトのデータ（Cookie）の保存を許可する、端末の空き容量を増やす、のいずれかを試してから、もう一度「今すぐ旅人IDを作る」を押してください。<br>引き継ぎコードをお持ちなら、下の欄に入力すると記録を見られます。</p>` : ''}
         <hr class="tc-sep">
         ${restoreForm()}`;
       return;
     }
+    storageFailed = false;
     const p = Traveler.profile;
     const shareUrl = `${location.origin}${location.pathname}?t=${p.publicId}`;
     box.innerHTML = `
+      ${Traveler.saved ? '' : `<div class="tc-alert" role="alert"><strong>この端末に保存できていません。</strong><br>このままページを閉じると、次に開いたときに記録が表示されません。下の「引き継ぎコード」を控えておけば、「別の端末の記録を引き継ぐ」に入力して元に戻せます。
+        <div class="tc-inline"><button class="btn btn-ghost btn-sm" data-act="copy-code">引き継ぎコードをコピー</button><button class="btn btn-ghost btn-sm" data-act="retry-save">もう一度保存する</button></div></div>`}
       <div class="tc-row">
         <label for="nick">ニックネーム（共有リンクで表示されます）</label>
         <div class="tc-inline"><input id="nick" maxlength="20" value="${esc(p.nickname)}"><button class="btn btn-ghost btn-sm" data-act="nick">保存</button></div>
@@ -235,7 +245,10 @@
       if (after > before) toast(`🎉 ${s.pref}のスタンプGET！（${after}/47）`);
       else if (kind === 'went' && r.active) toast(`イッタ！ ${s.name}を記録しました`);
       else if (kind === 'want' && r.active) toast(`「${s.name}」をイキタイに追加しました`);
-    } catch { toast('記録できませんでした。通信状況を確認してください'); }
+    } catch (ex) {
+      if (ex && ex.code === 'storage') showStorageFailed();
+      else toast('記録できませんでした。通信状況を確認してください');
+    }
     finally { busy.delete(spotId + kind); }
   }
 
@@ -267,13 +280,19 @@
         if (Traveler.exists && Traveler.marks.size > 0 &&
             !confirm('この端末の今の記録は、引き継ぎ後は表示されなくなります。\n今の引き継ぎコードを控えていない場合、元に戻せません。続けますか？')) return;
         await Traveler.restore(code);
-        toast(`引き継ぎました。おかえりなさい、${Traveler.profile.nickname}さん！`);
+        toast(Traveler.saved ? `引き継ぎました。おかえりなさい、${Traveler.profile.nickname}さん！` : '引き継ぎましたが、この端末に保存できていません。コードを控えてください');
+      }
+      if (a === 'retry-save') {
+        const ok = Traveler.save();
+        renderTraveler();
+        toast(ok ? 'この端末に保存しました' : 'まだ保存できません。引き継ぎコードを控えてください');
       }
       if (a === 'delete') {
         if (!confirm('旅人IDと、すべてのイキタイ・イッタの記録を削除します。元に戻せません。よろしいですか？')) return;
         await Traveler.deleteAll(); toast('削除しました');
       }
     } catch (ex) {
+      if (ex && ex.code === 'storage') { showStorageFailed({ quiet: true }); return; } // ボタンのすぐ下に案内が出る
       toast(/invalid code/.test(String(ex && ex.message)) ? '引き継ぎコードが見つかりませんでした' : '処理できませんでした。時間をおいてお試しください');
     }
   });
