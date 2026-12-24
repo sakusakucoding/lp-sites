@@ -17,6 +17,7 @@
     "node": ">=22.18"
   },
   "dependencies": {
+    "@fontsource/biz-udpgothic": "^5.3.1",
     "@fontsource/m-plus-rounded-1c": "^5.3.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
