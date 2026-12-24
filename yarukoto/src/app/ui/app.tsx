@@ -39,6 +39,10 @@ export function App({ initial, demo = false, initialKid = null, initialOverlay =
   }, [initialKid]);
   const kids = all.kids;
   const person: Kid = kids.find((k) => k.id === kidId) ?? kids[0];
+  const personRef = useRef(person.id);
+  useEffect(() => {
+    personRef.current = person.id;
+  }, [person.id]);
   const snap = useMemo(() => forKid(all, person.id), [all, person.id]);
   const pickKid = (id: string) => {
     setKidId(id);
@@ -51,6 +55,7 @@ export function App({ initial, demo = false, initialKid = null, initialOverlay =
   const [view, setView] = useState<View>("cal");
   const [overlay, setOverlay] = useState<Overlay>(initialOverlay);
   const [busy, setBusy] = useState(false);
+  const [stale, setStale] = useState(false); // 保存はできたが、表示が古いまま
   const [msg, setMsg] = useState<string | null>(null);
   const [bonusLater, setBonusLater] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -96,15 +101,18 @@ export function App({ initial, demo = false, initialKid = null, initialOverlay =
     setBusy(true);
     try {
       const r = await fn();
-      if (r.snap) setSnap(r.snap);
+      if (r.snap) {
+        setSnap(r.snap);
+        setStale(false);
+      } else if (r.ok) setStale(true);
       if (!r.ok) toast(r.error);
       else {
         if (opts?.ok) toast(opts.ok);
         if (r.settled) {
           // 花丸がついた子どもを見つけて、お祝いを出す
           const before = allRef.current.results;
-          const won = r.snap.results.find((x) => !before.some((b) => b.kid_id === x.kid_id && b.date === x.date));
-          setOverlay({ type: "cele", kidId: won?.kid_id ?? "" });
+          const won = r.snap?.results.find((x) => !before.some((b) => b.kid_id === x.kid_id && b.date === x.date));
+          setOverlay({ type: "cele", kidId: won?.kid_id ?? personRef.current });
         }
       }
       return r;
@@ -215,6 +223,12 @@ export function App({ initial, demo = false, initialKid = null, initialOverlay =
         </div>
       )}
       {kid && !overlay && !bonusLater && current === "cal" && bonus?.date && <BonusPrompt kid={bonus.kid} date={bonus.date} onLater={() => setBonusLater(true)} />}
+      {stale && overlay?.type !== "bonus" && (
+        <div className="stale" role="status">
+          <span>{kid ? "ほぞんは できたよ。画面が まだ古いよ" : "保存はできました。画面の表示だけ古いままです"}</span>
+          <button className="btn sm" disabled={busy} onClick={() => setMonth(monthRef.current)}>読みなおす</button>
+        </div>
+      )}
       {msg && <div className="toast" role="status">{msg}</div>}
     </AppCtx.Provider>
   );

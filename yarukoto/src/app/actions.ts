@@ -8,7 +8,8 @@ import { pushReady, sendPush, type PushTarget } from "@/lib/push";
 import { db, loadComments, loadSnapshot } from "@/lib/data";
 import { CATS, isDate, isMonth, jstToday, type Category, type Comment, type Snapshot } from "@/lib/model";
 
-export type ActionResult = { ok: true; snap: Snapshot; settled?: boolean } | { ok: false; error: string; snap?: Snapshot };
+// ok で snap がないとき = 保存はできたが、そのあとの読み込みだけ失敗した（もう一度押すと二重になるので、失敗とは分ける）
+export type ActionResult = { ok: true; snap?: Snapshot; settled?: boolean } | { ok: false; error: string; snap?: Snapshot };
 
 // DB の関数が返すエラーを、画面に出すことばにする
 function message(e: unknown): string {
@@ -35,13 +36,25 @@ function message(e: unknown): string {
   return "うまくいきませんでした。もう一度ためしてください";
 }
 
+/** 書き込みのあとの読み直し。1回だけやり直し、それでもだめなら undefined（書き込みの結果は変えない） */
+async function reread<T>(load: () => Promise<T>): Promise<T | undefined> {
+  for (let i = 0; i < 2; i++) {
+    try {
+      return await load();
+    } catch (e) {
+      console.error("ykc reread", (e as { message?: string } | null)?.message);
+    }
+  }
+  return undefined;
+}
+
 /** RPC を1つ呼んで、最新の画面データを返す */
 async function run(month: unknown, fn: string, args: Record<string, unknown> = {}): Promise<ActionResult> {
   const ym = isMonth(month) ? month : jstToday().slice(0, 7);
   const supabase = await db();
   const { data, error } = await supabase.rpc(fn, args);
-  const snap = await loadSnapshot(supabase, ym);
-  if (!snap) redirect("/login");
+  const snap = await reread(() => loadSnapshot(supabase, ym));
+  if (snap === null) redirect("/login");
   if (error) return { ok: false, error: message(error), snap };
   const settled = data === true || (data && typeof data === "object" && (data as { settled?: boolean }).settled === true);
   return { ok: true, snap, settled: Boolean(settled) };
@@ -106,7 +119,7 @@ export async function archiveTaskAction(month: string, id: string) {
 export async function commentsAction(d: string): Promise<Comment[]> {
   return loadComments(await db(), date(d));
 }
-export async function postCommentAction(d: string, body: string): Promise<{ ok: boolean; error?: string; comments: Comment[] }> {
+export async function postCommentAction(d: string, body: string): Promise<{ ok: boolean; error?: string; comments?: Comment[] }> {
   const supabase = await db();
   const b = text(body, 500);
   let error: string | undefined;
@@ -115,7 +128,7 @@ export async function postCommentAction(d: string, body: string): Promise<{ ok: 
     if (r.error) error = message(r.error);
     else if (typeof r.data === "string") after(() => notifyComment(r.data as string));
   }
-  return { ok: !error, error, comments: await loadComments(supabase, date(d)) };
+  return { ok: !error, error, comments: await reread(() => loadComments(supabase, date(d))) };
 }
 /** 書き込みの新着を、書いた人以外の家族の端末へ通知する（失敗しても書き込みには影響しない） */
 async function notifyComment(id: string) {
@@ -139,7 +152,7 @@ async function notifyComment(id: string) {
 export async function deleteCommentAction(d: string, id: string) {
   const supabase = await db();
   const r = await supabase.rpc("ykc_delete_comment", { p_id: id });
-  return { ok: !r.error, error: r.error ? message(r.error) : undefined, comments: await loadComments(supabase, date(d)) };
+  return { ok: !r.error, error: r.error ? message(r.error) : undefined, comments: await reread(() => loadComments(supabase, date(d))) };
 }
 
 // ---- 交換

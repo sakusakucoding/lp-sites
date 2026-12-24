@@ -184,9 +184,10 @@ function Thread({ date }: { date: string }) {
     setSending(true);
     try {
       const r = await postCommentAction(date, body);
-      setList(r.comments);
+      if (r.comments) setList(r.comments);
       if (r.ok) {
         setBody("");
+        if (!r.comments) toast(kid ? "送れたよ。すこし待つと出てくるよ" : "送れました。表示は少し遅れます");
         requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: "nearest" }));
       } else if (r.error) toast(r.error);
     } catch {
@@ -215,7 +216,8 @@ function Thread({ date }: { date: string }) {
                   <button className="del" onClick={async () => {
                     if (!window.confirm(kid ? "消してもいい？" : "この書き込みを消しますか？")) return;
                     const r = await deleteCommentAction(date, c.id);
-                    setList(r.comments);
+                    if (r.comments) setList(r.comments);
+                    else if (r.ok) setList((l) => l?.filter((x) => x.id !== c.id) ?? null);
                   }}>消す</button>
                 )}
               </div>
