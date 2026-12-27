@@ -115,3 +115,183 @@ test('復元：元々キーがない場合の失敗でも、キーを作らな�
   assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), false);
   assert.equal(s.getItem('rakure'), null);
 });
+
+/** 主データの1回目の保存だけ成功し、カートの保存と主データの書き戻し（削除を含む）が失敗する */
+const breakRollback = (s) => {
+  const { setItem, removeItem } = s;
+  let wrote = false;
+  s.setItem = (k, v) => {
+    if (k !== 'rakure' || wrote) throw new Error('quota');
+    wrote = true;
+    setItem.call(s, k, v);
+  };
+  s.removeItem = () => { throw new Error('denied'); };
+  return () => { s.setItem = setItem; s.removeItem = removeItem; };
+};
+
+test('復元：書き戻しも失敗したら、通常の失敗と区別して null を返す。再試行の成功で true', () => {
+  const s = fakeStorage({ rakure: 'OLD', 'rakure-cart': '{"a":2}' });
+  const heal = breakRollback(s);
+  assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), null);
+  assert.notEqual(s.getItem('rakure'), 'OLD');
+  assert.equal(s.getItem('rakure-cart'), '{"a":2}');
+  heal();
+  assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), true);
+  assert.equal(s.getItem('rakure-cart'), '{}');
+});
+
+test('復元：元のキーがなく、書いたキーを消せない場合も null', () => {
+  const s = fakeStorage();
+  breakRollback(s);
+  assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), null);
+});
+
+test('復元：最初の読み出しが拒否されたら、何も書かずに false', () => {
+  const s = fakeStorage({ rakure: 'OLD' });
+  s.getItem = () => { throw new Error('denied'); };
+  assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), false);
+  assert.deepEqual([...s.m], [['rakure', 'OLD']]);
+});
+
+test('復元：書き戻した後の確認の読み出しが拒否されたら null', () => {
+  const s = fakeStorage({ rakure: 'OLD', 'rakure-cart': '{}' }, 'rakure-cart');
+  const { getItem } = s;
+  let reads = 0;
+  s.getItem = (k) => { if (++reads > 2) throw new Error('denied'); return getItem(k); };
+  assert.equal(c.replaceStored(s, 'rakure', 'rakure-cart', base()), null);
+});
+
+/* ---- 画面（app.js）：最小限の疑似DOMで、保護と案内を確かめる ---- */
+test('画面：保存状態が不明な間は記録とカートを止め、案内を出し続け、全消去の成功で解除する', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const handlers = {}, els = {};
+  const on = (name) => (type, fn) => { handlers[`${name}:${type}`] = fn; };
+  let toastParent = 'body';
+  const element = (name) => {
+    let html = '', kids = {};
+    return {
+      open: false, textContent: '', dataset: {},
+      get innerHTML() { return html; },
+      set innerHTML(v) { html = v; kids = {}; if (toastParent === name) toastParent = null; }, // 中の toast は消える
+      querySelector: (s) => (kids[s] ??= { hidden: true, textContent: '' }),
+      append: () => { toastParent = name; },
+      addEventListener: on(name),
+      showModal() { this.open = true; }, close() { this.open = false; },
+      contains: () => false,
+    };
+  };
+  for (const id of ['#dlg', '#pay', '#toast', '#till', '#view', '#bar']) els[id] = element(id);
+  const original = sell(base(), { a: 3 }, 2000);
+  const s = fakeStorage({ rakure: JSON.stringify(original), 'rakure-cart': '{"a":2}' });
+  // 書き出しは中身（Blob）を受け取るだけにして、ダウンロードもファイル出力もしない
+  const blobs = [], clicked = [];
+  t.mock.method(URL, 'createObjectURL', (b) => { blobs.push(b); return 'blob:dummy'; });
+  t.mock.method(URL, 'revokeObjectURL', () => {});
+  const stubs = {
+    localStorage: s, scrollY: 0, scrollTo() {}, addEventListener: on('window'), navigator: {},
+    FormData: class { *[Symbol.iterator]() {} },
+    document: {
+      body: element('body'), activeElement: null, addEventListener: on('document'), querySelectorAll: () => [],
+      createElement: () => ({ click() { clicked.push(this.download); } }),
+      querySelector: (q) => (q === '#toast' && !toastParent ? null : els[q]),
+    },
+  };
+  const saved = Object.keys(stubs).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  for (const [k, value] of Object.entries(stubs)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  t.after(() => saved.forEach(([k, d]) => (d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k])));
+
+  await import('../app.js');
+  const click = (act, id = '') => handlers['document:click']({ target: { closest: () => ({ dataset: { act, id } }) } });
+  const submit = () => handlers['#dlg:submit']({ preventDefault() {}, target: {} });
+  const dlg = els['#dlg'], view = els['#view'], toast = els['#toast'];
+  const GUIDE = /保存状態を確認できません。会計を続けずデータを確認してください/;
+  const cartShown = () => /data-act="qty" data-id="a"[^>]*value="2"/.test(view.innerHTML);
+  assert.ok(cartShown());
+  assert.doesNotMatch(view.innerHTML, GUIDE);
+
+  // 確実に元へ戻せた失敗では、保護に入らない
+  const { setItem } = s;
+  s.setItem = (k, v) => { if (k === 'rakure-cart') throw new Error('quota'); setItem.call(s, k, v); };
+  click('reset-all'); submit();
+  assert.match(toast.textContent, /元のデータはそのままです/);
+  assert.doesNotMatch(view.innerHTML, GUIDE);
+  s.setItem = setItem;
+  click('close');
+
+  // 書き戻しも失敗：断言をやめ、ダイアログと画面の両方に案内を残す
+  const heal = breakRollback(s);
+  click('reset-all'); submit();
+  assert.equal(dlg.open, true);
+  assert.equal(dlg.querySelector('[data-unsure]').hidden, false);
+  assert.match(toast.textContent, GUIDE);
+  assert.match(view.innerHTML, GUIDE);
+  assert.ok(cartShown());
+
+  // 案内は、消す操作ではなくデータの保全を先にすすめる
+  for (const text of [view.innerHTML, dlg.querySelector('[data-unsure]').textContent]) {
+    assert.match(text, /読み込み直しやタブを閉じる前に、まず「設定」→「バックアップを保存」/);
+    assert.match(text, /カートの中身はバックアップに含まれません/);
+    assert.doesNotMatch(text, /すべて消/);
+  }
+
+  // 保存側は置き換え後（空）でも、バックアップには画面に残った元の売上が入る
+  assert.deepEqual(JSON.parse(s.getItem('rakure')), c.emptyState());
+  click('export');
+  assert.equal(clicked.length, 1);
+  assert.match(clicked[0], /^ラクレ_バックアップ_.*\.json$/);
+  assert.equal(blobs.length, 1);
+  const backup = c.parseState(await blobs[0].text());
+  assert.deepEqual(backup, original);
+  assert.equal(backup.sales[0].total, 1500);
+
+  // 再試行が「変更なし」の失敗でも、元のデータが無事とは言わない
+  submit();
+  assert.match(toast.textContent, GUIDE);
+  heal();
+
+  // 書き込めるようになっても、通常の操作では保存もカートも変わらない
+  const before = JSON.stringify([...s.m]);
+  click('close');
+  click('inc', 'a'); click('clear'); click('archive', 'a'); click('show');
+  handlers['window:storage']({ key: 'rakure' });
+  assert.equal(JSON.stringify([...s.m]), before);
+  assert.equal(els['#pay'].open, false);
+  assert.ok(cartShown());
+
+  // ダイアログを開き直して toast が消えても、案内は出る
+  for (let i = 0; i < 3; i++) {
+    click('reset-sales');
+    assert.match(dlg.innerHTML, /data-unsure\s*>保存状態を確認できません/);
+    submit();
+    assert.equal(toastParent, '#dlg');
+    assert.match(toast.textContent, GUIDE);
+  }
+  t.mock.timers.tick(4000);
+  assert.equal(toast.textContent, '');
+  assert.match(view.innerHTML, GUIDE);
+  assert.equal(JSON.stringify([...s.m]), before);
+
+  // 全消去が両方成功したら解除
+  click('reset-all'); submit();
+  assert.equal(dlg.open, false);
+  assert.doesNotMatch(view.innerHTML, GUIDE);
+  assert.deepEqual(JSON.parse(s.getItem('rakure')), c.emptyState());
+  assert.equal(s.getItem('rakure-cart'), '{}');
+  click('reset-sales');
+  assert.match(dlg.innerHTML, /data-unsure hidden>/);
+  submit();
+  assert.equal(dlg.open, false);
+
+  // 元から読めないデータで同じ失敗をしたときは、元のデータを保全できるとは断言しない（別インスタンスで起動）
+  t.mock.method(console, 'error', () => {});
+  s.setItem('rakure', 'BROKEN');
+  await import('../app.js?locked');
+  assert.match(view.innerHTML, /保存データを読み込めませんでした/);
+  breakRollback(s);
+  click('reset-all'); submit();
+  for (const text of [view.innerHTML, dlg.querySelector('[data-unsure]').textContent]) {
+    assert.match(text, GUIDE);
+    assert.match(text, /元の売上が含まれるとは限りません/);
+    assert.doesNotMatch(text, /画面に残っている売上|すべて消/);
+  }
+});
