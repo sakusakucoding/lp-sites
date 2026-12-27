@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Feed } from "@/lib/chat";
+import { createChatSync } from "@/lib/chat-sync";
 import { formatDay, formatTime, len, LIMITS } from "@/lib/model";
 import { Avatar } from "./avatar";
 import { Glyph } from "./glyphs";
@@ -17,29 +18,21 @@ export function Chat({ code, initial, me }: { code: string; initial: Feed; me: {
   const [feed, setFeed] = useState(initial);
   const [limit, setLimit] = useState(PAGE);
   const [offline, setOffline] = useState(false);
+  const [unsynced, setUnsynced] = useState(false);
   const [unseen, setUnseen] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   // scrollIntoView は管理画面のプレビュー（iframe）の外側まで動かしてしまうので、このページだけを送る
   const toEnd = (behavior: ScrollBehavior = "instant") => window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
   const atEnd = useRef(true);
-  const rev = useRef(initial.rev);
-
-  const load = useCallback(async (n: number, force = false) => {
-    try {
-      const res = await fetch(`${url}?limit=${n}${force ? "" : `&rev=${rev.current}`}`, { cache: "no-store" });
-      setOffline(false);
-      if (res.status === 204) return false;
-      if (res.status === 404) return void window.location.reload(); // チャットが閉じられた・非公開になった
-      if (!res.ok) return false;
-      const next = (await res.json()) as Feed;
-      rev.current = next.rev;
-      setFeed(next);
-      return true;
-    } catch {
-      setOffline(true);
-      return false;
-    }
-  }, [url]);
+  const [{ load, heart }] = useState(() => createChatSync({
+    url,
+    rev: initial.rev,
+    fetch: (u, init) => fetch(u, init),
+    show: setFeed,
+    setOffline,
+    setUnsynced,
+    gone: () => window.location.reload(),
+  }));
 
   // 画面が見えているあいだだけ、新しい投稿を確かめる
   useEffect(() => {
@@ -87,13 +80,6 @@ export function Chat({ code, initial, me }: { code: string; initial: Feed; me: {
     if (await load(n, true)) requestAnimationFrame(() => window.scrollBy(0, document.documentElement.scrollHeight - height));
   }
 
-  async function heart(id: string, on: boolean) {
-    // 返事を待たずに表示を変え、そのあとサーバーの内容に合わせ直す
-    setFeed((f) => ({ ...f, messages: f.messages.map((m) => (m.id === id ? { ...m, hearted: on, hearts: m.hearts + (on ? 1 : -1) } : m)) }));
-    await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, heart: on }) }).catch(() => {});
-    await load(limit, true);
-  }
-
   async function remove(id: string) {
     if (!window.confirm("この投稿を削除しますか？")) return;
     await fetch(url, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => {});
@@ -117,7 +103,7 @@ export function Chat({ code, initial, me }: { code: string; initial: Feed; me: {
                   <RichText text={m.body} className="chat-body" />
                   <div className="chat-actions">
                     {me && !me.hidden ? (
-                      <button type="button" className="chat-heart" aria-pressed={m.hearted} aria-label={`ハート ${m.hearts}件`} onClick={() => heart(m.id, !m.hearted)}>
+                      <button type="button" className="chat-heart" aria-pressed={m.hearted} aria-label={`ハート ${m.hearts}件`} onClick={() => heart(m.id, !m.hearted, limit)}>
                         <Glyph name="heart" />{m.hearts || null}
                       </button>
                     ) : m.hearts ? (
@@ -133,7 +119,8 @@ export function Chat({ code, initial, me }: { code: string; initial: Feed; me: {
       </ol>
       <div className="chat-foot">
         {unseen ? <button type="button" className="chat-new" onClick={() => toEnd("smooth")}><Glyph name="down" />新しい投稿</button> : null}
-        {offline ? <p className="chat-offline" role="status">つながりません。電波が戻ると、自動で続きを読み込みます。</p> : null}
+        {unsynced ? <p className="chat-offline" role="status">ハートが反映されたか確認できていません。自動で確認し直しています。</p>
+          : offline ? <p className="chat-offline" role="status">つながりません。電波が戻ると、自動で続きを読み込みます。</p> : null}
         {me && !me.hidden ? <Composer url={url} onSent={async () => { atEnd.current = true; await load(limit); }} /> : (
           <p className="chat-gate">
             {me ? "運営の判断で、投稿できない状態になっています。" : <>投稿には参加者登録が必要です。<Link href={`/e/${code}/me?from=chat`} className="btn" prefetch={false}>参加者登録</Link></>}
