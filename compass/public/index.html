@@ -172,19 +172,39 @@
     },
   };
   const LABELS = { log: '対話', report: 'レポート', memos: '2択カードのメモ', settings: '設定', daily: '利用回数' };
+  // 控えに出すのはここに挙げたものだけ。設定は合言葉・APIキーを含むため丸ごと出さない
+  const BACKUP_KEYS = ['log', 'report', 'memos'];
+  const BACKUP_FIELDS = ['role', 'text', 'topic', 'hash', 'scores', 'score', 'note', 'traits', 'accel', 'brake', 'guides', 'summary', 'pick', 'memo'];
+  // 削除待ちと中身が空のものは控えの対象にしない
+  function backupKeys() { return BACKUP_KEYS.filter((k) => pending[k] && !pending[k].del && Object.keys(pending[k].v || {}).length > 0); }
+  function backupJson() {
+    const keys = backupKeys();
+    if (!keys.length) return null;
+    const out = {}; keys.forEach((k) => { out[k] = pending[k].v; });
+    // 配列の replacer は、入れ子の中も含めて挙げた名前の項目だけを出力する
+    const allow = BACKUP_KEYS.concat(BACKUP_FIELDS, CPC.DOMAINS.map((d) => d.key), CPC.TRAITS.map((t) => t.key),
+      Object.keys(out.memos || {}).filter((i) => /^\d+$/.test(i)));
+    return JSON.stringify(out, allow, 2);
+  }
   function saveWarn() {
     const keys = Object.keys(pending), box = document.getElementById('savewarn');
     if (!box) return;
     box.hidden = keys.length === 0;
-    if (keys.length) document.getElementById('savewarn-msg').textContent =
-      '⚠ 保存できていません（' + keys.map((k) => LABELS[k] || k).join('・') + '）。このまま閉じる・再読み込みすると、直近の内容が消えたり、消したはずの内容が戻ったりします。端末の空き容量やプライベートブラウズの設定を確認して、「もう一度保存する」を押してください。';
+    if (!keys.length) return;
+    const names = (ks) => ks.map((k) => LABELS[k] || k).join('・');
+    const inFile = backupKeys(), notIn = keys.filter((k) => !inFile.includes(k));
+    document.getElementById('savewarn-export').hidden = inFile.length === 0;
+    document.getElementById('savewarn-msg').textContent =
+      '⚠ 保存できていません（' + names(keys) + '）。このまま閉じる・再読み込みすると、直近の内容が消えたり、消したはずの内容が戻ったりします。端末の空き容量やプライベートブラウズの設定を確認して、「もう一度保存する」を押してください。' +
+      (!inFile.length ? '今回は控えファイルに残せる内容がありません。' : notIn.length ? '控えファイルに入るのは' + names(inFile) + 'だけです（' + names(notIn) + 'は入りません）。' : '');
   }
   document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('savewarn-retry').addEventListener('click', () => { store.retry(); });
     document.getElementById('savewarn-export').addEventListener('click', () => {
-      const out = {}; Object.keys(pending).forEach((k) => { if (!pending[k].del) out[k] = pending[k].v; });
+      const json = backupJson();
+      if (!json) return;
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+      a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       a.download = 'compass-控え.json'; a.click(); URL.revokeObjectURL(a.href);
     });
     saveWarn();
