@@ -4,7 +4,7 @@
    LAYOUT: スマホ1列。上におへんじバナー、まん中にカレンダー、下にタブ。日付はシートで開く（試作版から移植） */
 :root{color-scheme:light dark;
 --bg:light-dark(#fff3c4,#2a1636);--card:light-dark(#fffdf6,#3a2150);--ink:light-dark(#2b1838,#fff4e3);--soft:light-dark(#76617f,#d3bfdd);--line:light-dark(#2b1838,#120818);--dot:light-dark(#ffe48a,#331c44);--well:light-dark(#fff8dc,#311a45);
---pink:#ff5c8a;--sky:#36b5ee;--sun:#ffb020;--mint:#27cc8f;--stamp:#ff2f5b;--dark:#2b1838;--wait:light-dark(#fff0b0,#5b4020)}
+--pink:#ff5c8a;--sky:#36b5ee;--sun:#ffb020;--mint:#27cc8f;--stamp:#ff2f5b;--dark:#2b1838;--wait:light-dark(#fff0b0,#5b4020);--sunday:light-dark(#c4265a,#ff8fb0);--saturday:light-dark(#0b6fa3,#6fcbf5)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg) radial-gradient(var(--dot) 18%,transparent 19%) 0 0/28px 28px;color:var(--ink);font:500 16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 body.lock{overflow:hidden}
@@ -20,7 +20,7 @@ button:disabled{cursor:default}
 .wordmark::after{right:-4px;top:5px;font-size:8px;color:#ffb24a}
 .mode{flex:none;display:flex;background:var(--card);border:2.5px solid var(--line);border-radius:999px;padding:3px;box-shadow:2px 2px 0 var(--line)}
 .mode button{border:0;background:none;border-radius:999px;padding:4px 12px;min-height:38px;font-weight:700;cursor:pointer}
-.mode button[aria-pressed=true]{background:var(--pink);color:#fff}
+.mode button[aria-pressed=true]{background:var(--pink);color:var(--dark)}
 [data-mode=parent] .mode button[aria-pressed=true]{background:var(--sky);color:var(--dark)}
 .mode .who{padding:4px 12px;font-weight:700;font-size:14px;display:flex;align-items:center}
 .card{background:var(--card);border:3px solid var(--line);border-radius:22px;box-shadow:4px 4px 0 var(--line);padding:16px;margin-bottom:16px}
@@ -28,7 +28,7 @@ h2{margin:0;font-size:22px;line-height:1.2;font-weight:900;text-wrap:balance}
 h3{margin:14px 0 6px;font-size:17px;font-weight:900}
 .sub,.hint,.empty{color:var(--soft);font-size:14px;font-weight:700;margin:6px 0 0}
 .err{color:var(--stamp);font-weight:900;font-size:14px;margin:8px 0 0}
-.hello{background:var(--pink);color:#fff}.hello.ok{background:var(--mint);color:var(--dark)}
+.hello{background:var(--pink);color:var(--dark)}.hello.ok{background:var(--mint);color:var(--dark)}
 [data-mode=parent] .hello{background:var(--sky);color:var(--dark)}
 .hello .big{margin:0;font-weight:900;font-size:21px;line-height:1.3}
 .hello .row{margin-top:10px}
@@ -43,7 +43,7 @@ h3{margin:14px 0 6px;font-size:17px;font-weight:900}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px 18px;border:2.5px solid var(--line);border-radius:999px;background:var(--sun);color:var(--dark);font-weight:900;box-shadow:3px 3px 0 var(--line);cursor:pointer;white-space:nowrap}
 .btn:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
 .btn:disabled{opacity:.55}
-.btn.ghost{background:var(--card);color:var(--ink)}.btn.danger{background:var(--pink);color:#fff}.btn.blue{background:var(--sky)}.btn.mint{background:var(--mint)}
+.btn.ghost{background:var(--card);color:var(--ink)}.btn.danger{background:var(--pink);color:var(--dark)}.btn.blue{background:var(--sky)}.btn.mint{background:var(--mint)}
 .btn.sm{min-height:38px;padding:3px 14px;font-size:14px}
 :focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -51,7 +51,7 @@ h3{margin:14px 0 6px;font-size:17px;font-weight:900}
 .nav{width:44px;height:44px;border-radius:50%;border:2.5px solid var(--line);background:var(--sun);color:var(--dark);font-size:24px;font-weight:900;line-height:1;cursor:pointer;box-shadow:2px 2px 0 var(--line)}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .grid>i{font-style:normal;text-align:center;font-weight:900;font-size:13px;color:var(--soft)}
-.grid>.w0{color:var(--pink)}.grid>.w6{color:var(--sky)}
+.grid>.w0{color:var(--sunday)}.grid>.w6{color:var(--saturday)}
 .c{position:relative;aspect-ratio:1/1.15;border:2px solid var(--line);border-radius:12px;background:var(--well);padding:2px 3px;cursor:pointer;overflow:hidden;text-align:left;display:block}
 .c b{position:relative;z-index:1;font-size:14px;line-height:1.1}
 .c.fut{border-style:dashed;background:transparent}
@@ -107,12 +107,12 @@ fieldset{border:0;padding:0;margin:12px 0}legend{font-weight:700;padding:0;margi
 .pl{list-style:none;margin:6px 0 14px;padding:0;display:grid;gap:8px}
 .pl button{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px;border:2.5px solid var(--line);border-radius:16px;background:var(--well);text-align:left;cursor:pointer}
 .pl .nm{font-weight:700;flex:1}.pl .dy{font-size:13px;color:var(--soft);font-weight:700;white-space:nowrap}
-.badge{font-size:13px;background:var(--pink);color:#fff;border-radius:999px;padding:0 8px;white-space:nowrap;font-weight:700}
+.badge{font-size:13px;background:var(--pink);color:var(--dark);border-radius:999px;padding:0 8px;white-space:nowrap;font-weight:700}
 .badge.pt{background:var(--sun);color:var(--dark)}
 .ctag{display:inline-flex;align-items:center;gap:6px;background:var(--cc);color:var(--dark);border:2px solid var(--line);border-radius:999px;padding:1px 12px;font-weight:900;margin-top:12px}
 .tabs{position:fixed;z-index:10;left:50%;translate:-50% 0;bottom:10px;width:min(492px,calc(100% - 20px));display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--card);border:3px solid var(--line);border-radius:22px;box-shadow:4px 4px 0 var(--line);padding:5px;gap:4px}
 .tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:0;background:none;border-radius:16px;min-height:54px;font-size:12px;white-space:nowrap;letter-spacing:-.02em;font-weight:700;cursor:pointer}
-.tabs button[aria-current=page]{background:var(--pink);color:#fff}
+.tabs button[aria-current=page]{background:var(--pink);color:var(--dark)}
 [data-mode=parent] .tabs button[aria-current=page]{background:var(--sky);color:var(--dark)}
 .tabs .dot{position:absolute;top:4px;right:calc(50% - 22px);min-width:20px;height:20px;border-radius:999px;background:var(--stamp);color:#fff;font-size:12px;font-weight:900;display:grid;place-items:center;padding:0 5px;border:2px solid var(--line)}
 .ov{position:fixed;inset:0;z-index:20;background:rgb(30 10 40/.5);display:flex;align-items:flex-end;justify-content:center}
@@ -190,7 +190,7 @@ fieldset{border:0;padding:0;margin:12px 0}legend{font-weight:700;padding:0;margi
 /* ---- 子ども（ページ）の切り替え */
 .kidtabs{display:flex;gap:6px;margin:0 0 10px;padding:4px;background:var(--card);border:2.5px solid var(--line);border-radius:999px;box-shadow:2px 2px 0 var(--line);overflow-x:auto}
 .kidtabs button{flex:1 1 0;min-width:0;min-height:40px;border:0;background:none;border-radius:999px;padding:4px 12px;font-weight:900;font-size:15px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kidtabs button[aria-selected=true]{background:var(--pink);color:#fff}
+.kidtabs button[aria-selected=true]{background:var(--pink);color:var(--dark)}
 [data-mode=parent] .kidtabs button[aria-selected=true]{background:var(--sky);color:var(--dark)}
 .kidtabs button:focus-visible{outline:3px solid var(--sky)}
 
