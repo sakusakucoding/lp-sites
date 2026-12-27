@@ -80,7 +80,7 @@ button { font: inherit; color: inherit; }
   .nav-toggle[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
   .nav-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
   .nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
-  .site-nav { position: absolute; top: var(--header-h); left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px 16px 16px; display: none; box-shadow: var(--shadow); }
+  .site-nav { position: absolute; top: var(--header-h); left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px 16px 16px; display: none; box-shadow: var(--shadow); max-height: calc(100vh - var(--header-h)); max-height: calc(100dvh - var(--header-h)); overflow-y: auto; overscroll-behavior: contain; }
   .site-nav.open { display: flex; }
   .site-nav a { padding: 14px 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
   .site-nav .nav-cta { margin-top: 12px; text-align: center; border-bottom: 0; }
@@ -340,6 +340,23 @@ button { font: inherit; color: inherit; }
 
 .flash { animation: flash 1.8s; }
 @keyframes flash { 0%, 40% { box-shadow: 0 0 0 4px var(--accent); } 100% { box-shadow: var(--shadow); } }
+
+/* ---------- 画面幅ごとの崩れ防止 ---------- */
+/* 文字量に合わせてカードを伸ばし、左上のアイコン・順位と文字を重ねない */
+.purpose-card, .photo-card { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }
+.purpose-card .purpose-text, .photo-card .overlay { position: relative; }
+.purpose-card .purpose-text { padding-top: 60px; }
+.photo-card .overlay { padding-top: 60px; }
+@media (max-width: 600px) { .purpose-card { aspect-ratio: auto; min-height: 124px; } }
+/* 長い英数字の名所名も枠内で折り返す。日本語は対応ブラウザで文節ごとに折り返す */
+h1, h2, h3, h4, .banner-sub, .stamp-meta, .share-banner, .timeline strong { overflow-wrap: anywhere; }
+.section-title, .section-desc, .hero-lead, .stamp-lead, .purpose-card small { word-break: auto-phrase; }
+/* 横向きのスマホでも、詳細画面の写真の下に名前が見えるようにする */
+@media (max-height: 500px) { .modal-photo { aspect-ratio: auto; height: 50vh; } }
+/* 指で操作する端末では、押せる範囲を44px以上にする */
+@media (pointer: coarse) {
+  .mark-btn, .pref-spots .mark-btn, .like-btn, .chip, .btn-sm, .region-tab, .btn-danger, .link-btn, .check-chips span, .site-nav .nav-cta, .site-header .logo { min-height: 44px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
