@@ -56,12 +56,19 @@ export function RecordForm({
       setAi({ comment: r.estimate.comment, note: r.estimate.note });
     });
 
-  const submit = () =>
+  const saving = useRef(false); // 連打で二重に保存しない。失敗したときだけ戻す
+  const submit = () => {
+    if (saving.current) return;
+    saving.current = true;
     start(async () => {
       setError("");
       const r = await save({ slot, memo: text, ...ai, items: rows, eatenOn });
-      if (r?.error) setError(r.error);
+      if (r?.error) {
+        saving.current = false;
+        setError(r.error);
+      }
     });
+  };
 
   const edit = (key: number, field: keyof Item, value: string) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, [field]: value } : r)));

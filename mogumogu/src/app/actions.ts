@@ -2,11 +2,12 @@
 
 // サーバーアクションは直接 POST でも呼べるので、どれも最初にログインと登録を確かめる
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getMeals, getProfile, getViewer } from "@/lib/data";
 import { estimateMeal, EstimateError } from "@/lib/gemini";
 import { createClient } from "@/lib/supabase/server";
-import { cleanItems, jstToday, SLOTS, sumItems, validEatenOn, type Estimate, type Slot } from "@/lib/model";
+import { cleanItems, jstToday, SAVED_COOKIE, SLOTS, sumItems, validEatenOn, type Estimate, type Slot } from "@/lib/model";
 
 async function requireMember() {
   const v = await getViewer();
@@ -57,6 +58,8 @@ export async function saveMeal(input: { slot: Slot; memo: string; comment: strin
     console.error("mg_save_meal", error.message);
     return { error: "保存できませんでした。もう一度お試しください。" };
   }
+  // 保存できたときだけ、検証済みの日付をホームへ渡す（画面側で読んで消すので httpOnly にしない）
+  (await cookies()).set(SAVED_COOKIE, day, { path: "/", maxAge: 60, sameSite: "lax" });
   revalidatePath("/");
   redirect("/");
 }

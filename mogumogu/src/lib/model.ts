@@ -99,3 +99,20 @@ export function validEatenOn(raw: unknown, today = jstToday()): string | null {
   const day = 86_400_000;
   return t >= base - 366 * day && t <= base + day ? raw : null;
 }
+
+/** 保存に成功した食事日を、ホームへ一度だけ渡す Cookie の名前 */
+export const SAVED_COOKIE = "mg_saved_day";
+
+/** Cookie の文字列から、保存できた食事日を取り出す。ない・正しくないときは null */
+export function savedDayFrom(cookie: string, today = jstToday()): string | null {
+  const pair = cookie.split(";").map((s) => s.trim()).find((s) => s.startsWith(`${SAVED_COOKIE}=`));
+  return pair ? validEatenOn(pair.slice(SAVED_COOKIE.length + 1), today) : null;
+}
+
+/** 保存できたことのお知らせ。今日以外の日なら、画面の集計は今日の分だと添える */
+export function savedMessage(day: string, today: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  const saved = `${y === ty ? "" : `${y}年`}${m}月${d}日の食事として保存しました。`;
+  return day === today ? saved : `${saved}下の集計は今日（${tm}月${td}日）の分です。`;
+}

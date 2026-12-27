@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getMeals, getProfile, getViewer } from "@/lib/data";
 import { jstToday } from "@/lib/model";
 import { deleteMeal, signOut } from "./actions";
+import { SaveNotice } from "./ui/save-notice";
 import { Today } from "./ui/today";
 
 export default async function Home() {
@@ -28,6 +29,7 @@ export default async function Home() {
         <h1 className="title">もぐもぐ</h1>
         <Link className="link" href="/settings">設定</Link>
       </header>
+      <SaveNotice today={date} />
       <Today date={date} targets={profile} meals={meals} onDelete={deleteMeal} />
       <Link className="btn fab" href="/record">記録する</Link>
     </main>

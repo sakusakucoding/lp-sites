@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validEatenOn, cleanItems, defaultSlot, estimateKcal, jstToday, parseEstimate, sumItems, targetGrams } from "../src/lib/model.ts";
+import { validEatenOn, cleanItems, defaultSlot, estimateKcal, jstToday, parseEstimate, SAVED_COOKIE, savedDayFrom, savedMessage, sumItems, targetGrams } from "../src/lib/model.ts";
 
 test("目安カロリー", () => {
   // 30歳・160cm・55kg の女性：基礎代謝 1239 × 1.75
@@ -49,4 +49,20 @@ test("食事日：入力開始日を保ち、不正な日付は通さない", ()
   for (const bad of ["2026-02-30", "2026-13-01", "26-12-24", "2026-12-24T00:00", "", null, 20261224, "2024-12-01", "2027-01-30"]) {
     assert.equal(validEatenOn(bad, later), null, String(bad));
   }
+});
+
+test("保存のお知らせ：Cookie に正しい食事日があるときだけ出す", () => {
+  const today = "2026-12-25";
+  assert.equal(savedDayFrom(`a=1; ${SAVED_COOKIE}=2026-12-20; b=2`, today), "2026-12-20");
+  for (const none of ["", "a=1", `${SAVED_COOKIE}=`, `x${SAVED_COOKIE}=2026-12-20`, `${SAVED_COOKIE}=2026-02-30`, `${SAVED_COOKIE}=<b>`]) {
+    assert.equal(savedDayFrom(none, today), null, none);
+  }
+});
+
+test("保存のお知らせ：実際の食事日を示し、今日の集計と区別する", () => {
+  assert.equal(savedMessage("2026-12-25", "2026-12-25"), "12月25日の食事として保存しました。");
+  // 過去の日を選んだときも、入力中に0時をまたいだときも同じ
+  assert.equal(savedMessage("2026-12-24", "2026-12-25"), "12月24日の食事として保存しました。下の集計は今日（12月25日）の分です。");
+  // 年が違えば年も出す
+  assert.equal(savedMessage("2026-12-31", "2027-01-01"), "2026年12月31日の食事として保存しました。下の集計は今日（1月1日）の分です。");
 });
