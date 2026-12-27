@@ -1,4 +1,5 @@
 "use client";
+import { Brand } from "./Brand.tsx";
 import { useMemo, useState } from "react";
 import { buildPlan, QUESTIONS, visibleQuestions, type Answers, type Built } from "../lib/answers.ts";
 import { bigExpenses, educationGoal, homeBudget, retirementGoal, TARGETS } from "../lib/goals.ts";
@@ -29,7 +30,7 @@ export function Results({ a }: { a: Answers }) {
   return (
     <main className="page wide">
       <div className="row">
-        <span className="brand">AIFP</span>
+        <Brand />
         <button type="button" className="link" onClick={() => setAnswers((x) => ({ ...x, done: false, step: 0 }))}>回答を最初から見直す</button>
       </div>
       <Headline results={results} plan={built.plan} />

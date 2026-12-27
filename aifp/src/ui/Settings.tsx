@@ -8,7 +8,7 @@ import { TARGETS } from "../lib/goals.ts";
 import type { Scenario, ScenarioName } from "../lib/types.ts";
 import { SCENARIO_LABEL, yenFine } from "./format.ts";
 import { NumberField } from "./inputs.tsx";
-import { clearAnswers, setAnswers, setValue } from "./store.ts";
+import { clearAnswers, setAnswers, setValue, useDeleteFailed } from "./store.ts";
 
 const HOUSE: [HouseKind, string][] = [["new-long", "新築：長期優良・低炭素住宅"], ["new-zeh", "新築：ZEH水準"], ["new-eco", "新築：省エネ基準適合"], ["used-high", "中古：長期優良・ZEH水準など"], ["used-eco", "中古：省エネ基準適合"], ["used-other", "中古：そのほか"], ["none", "控除なし"]];
 
@@ -146,6 +146,8 @@ export function Premises({ built }: { built: Built }) {
 export function DataPanel({ a }: { a: Answers }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
   const [confirming, setConfirming] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  const deleteFailed = useDeleteFailed();
   const save = () => {
     const d = new Date();
     const url = URL.createObjectURL(new Blob([JSON.stringify(a, null, 2)], { type: "application/json" }));
@@ -180,8 +182,10 @@ export function DataPanel({ a }: { a: Answers }) {
       </section>
       <section className="card">
         <h2 className="h2">回答をすべて消す</h2>
-        {confirming ? <div className="flex flex-wrap gap-2"><button type="button" className="btn danger" onClick={clearAnswers}>消す（元に戻せません）</button><button type="button" className="btn quiet" onClick={() => setConfirming(false)}>やめる</button></div>
-          : <div><button type="button" className="btn danger" onClick={() => setConfirming(true)}>すべて消す</button></div>}
+        {confirming ? <div className="flex flex-wrap gap-2"><button type="button" className="btn danger" onClick={() => { const ok = clearAnswers(); setCleared(ok); if (ok) setConfirming(false); }}>消す（元に戻せません）</button><button type="button" className="btn quiet" onClick={() => setConfirming(false)}>やめる</button></div>
+          : <div><button type="button" className="btn danger" onClick={() => { setCleared(false); setConfirming(true); }}>すべて消す</button></div>}
+        {deleteFailed && <p role="alert" className="error">この端末の保存を消せませんでした。回答はまだ残っている可能性があります。ブラウザの設定（プライベートブラウズやサイトデータの制限）を確認して、もう一度お試しください。</p>}
+        {cleared && !deleteFailed && <p role="status" className="okbox">この端末の回答を消しました。</p>}
       </section>
     </>
   );

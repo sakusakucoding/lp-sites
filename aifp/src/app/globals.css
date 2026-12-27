@@ -2,12 +2,12 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #f3f6f4; --card: #ffffff; --ink: #17211c; --sub: #5b6961; --line: #d9e1dc; --accent: #0b6b4f; --on-accent: #ffffff; --soft: #e4f0ea; --bad: #b3261e; --bad-soft: #fbeae8;
+  --bg: #ffdd4a; --card: #ffffff; --ink: #1f1733; --sub: #574c69; --line: #e7e1ee; --edge: #d6ae1c; --accent: #3002a0; --on-accent: #ffffff; --soft: #fff3c4; --bad: #b3261e; --bad-soft: #fbeae8;
   --s-base: #257de0; --s-good: #00b894; --s-bad: #f47230;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111614; --card: #191f1c; --ink: #edf2ef; --sub: #a0ada6; --line: #323b36; --accent: #6fd3ae; --on-accent: #0c1f17; --soft: #20332b; --bad: #ff9d94; --bad-soft: #3a201e;
+    --bg: #17140b; --card: #221e12; --ink: #f6f1e2; --sub: #b9b09a; --line: #3d3724; --edge: #4d4529; --accent: #ffd83d; --on-accent: #2a0a86; --soft: #372672; --bad: #ff9d94; --bad-soft: #3f211c;
     --s-base: #338ced; --s-good: #00a888; --s-bad: #e76624;
   }
 }
@@ -23,7 +23,8 @@
 @layer components {
   .page { @apply mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-6; }
   .page.wide { @apply max-w-6xl; }
-  .brand { @apply text-sm font-bold tracking-widest; color: var(--accent); }
+  .brand { @apply flex items-center gap-2.5 text-sm font-bold tracking-widest; color: var(--accent); }
+  .brand img { border-radius: 22%; }
   .h1 { @apply text-2xl leading-snug font-bold; text-wrap: balance; word-break: auto-phrase; }
   .h2 { @apply text-lg leading-snug font-bold; }
   .sub { @apply text-sm; color: var(--sub); }
@@ -31,7 +32,7 @@
   .card { @apply flex min-w-0 flex-col gap-3 rounded-xl p-5; background: var(--card); }
   .row { @apply flex flex-wrap items-center justify-between gap-2; }
   .btn { @apply rounded-lg px-5 py-3 text-center font-bold; background: var(--accent); color: var(--on-accent); }
-  .btn.quiet { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  .btn.quiet { background: transparent; color: var(--accent); border: 1px solid currentColor; }
   .btn.danger { background: transparent; color: var(--bad); border: 1px solid var(--line); }
   .btn:disabled { opacity: 0.45; cursor: default; }
   .link { @apply text-sm font-bold underline underline-offset-4; color: var(--accent); }
@@ -48,7 +49,7 @@
   .error { @apply text-sm; color: var(--bad); }
   .warnbox { @apply rounded-lg p-4 text-sm; background: var(--bad-soft); }
   .okbox { @apply rounded-lg p-4 text-sm; background: var(--soft); }
-  .progress { @apply h-1.5 overflow-hidden rounded-full; background: var(--line); }
+  .progress { @apply h-1.5 overflow-hidden rounded-full; background: var(--edge); }
   .progress > div { @apply h-full rounded-full; background: var(--accent); transition: width 0.2s; }
   .big { @apply text-3xl leading-tight font-bold tabular-nums; }
   .figures { @apply grid grid-cols-1 gap-4 lg:grid-cols-3; }
@@ -57,7 +58,7 @@
   .pairs dd { @apply shrink-0 text-right font-bold whitespace-nowrap tabular-nums; }
   .answers dt { @apply shrink-0 max-w-[45%]; }
   .answers dd { @apply shrink font-normal whitespace-normal; }
-  .tabs { @apply flex gap-1 overflow-x-auto border-b; border-color: var(--line); }
+  .tabs { @apply flex gap-1 overflow-x-auto border-b; border-color: var(--edge); }
   .tabs button { @apply shrink-0 border-b-2 border-transparent px-4 py-2 text-sm; color: var(--sub); }
   .tabs button[aria-selected="true"] { @apply font-bold; color: var(--ink); border-color: var(--accent); }
   .segment { @apply inline-flex rounded-lg p-0.5 text-sm; background: var(--line); }
