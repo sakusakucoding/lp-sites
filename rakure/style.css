@@ -134,6 +134,8 @@ dialog{border:0;color:inherit;font-variant-numeric:tabular-nums}
 .donebody section{text-align:left}
 
 #toast{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--main);color:#fff;padding:12px 22px;border-radius:22px;width:max-content;max-width:calc(100vw - 32px);z-index:20;font-weight:700;font-size:14px;box-shadow:0 0 0 1px #ffffff30}
+/* 確認画面の「やめる」などに重ならないよう、開いている間は上に出す */
+#dlg #toast{top:calc(16px + env(safe-area-inset-top));bottom:auto}
 #toast:empty{display:none}
 @media (min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
 @media (prefers-reduced-motion:reduce){*,*::after{transition:none!important}}
