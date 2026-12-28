@@ -252,9 +252,13 @@ export function streak(results: DayResult[], daysOff: DayOff[], today: string) {
   return n;
 }
 
-/** その日はゲームOKか：前の日に花丸が確定している */
-export function gameOK(results: DayResult[], date: string) {
-  return achieved(results, addDays(date, -1));
+/** 有給を事後に申請できる日数（7日前まで）。DB の ykc_request_reward と同じ */
+export const DAY_OFF_BACK = 7;
+
+/** その日はゲームOKか：前の日に花丸が確定しているか、前の日が承認済みの有給 */
+export function gameOK(results: DayResult[], daysOff: DayOff[], date: string) {
+  const prev = addDays(date, -1);
+  return achieved(results, prev) || dayOff(daysOff, prev)?.status === "approved";
 }
 
 /** 花丸ボーナスゲームの遊べる日の幅（今日をふくめて、さかのぼる日数） */

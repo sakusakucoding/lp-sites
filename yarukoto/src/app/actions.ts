@@ -29,7 +29,7 @@ function message(e: unknown): string {
   if (m.includes("bonus already played")) return "このボーナスは もう あそんだよ";
   if (m.includes("bonus not available")) return "いまは ボーナスが ないよ";
   if (m.includes("day off date required")) return "休む日を選んでね";
-  if (m.includes("day off in the past")) return "休む日は 今日からあとの日を選んでね";
+  if (m.includes("day off too old")) return "有給は 7日前までの日を選んでね";
   if (m.includes("day already achieved")) return "その日はもう花丸なので、有給は使えません";
   if (m.includes("day off already requested")) return "その日はもう有給を申請しています";
   if (m.includes("bad category")) return "この子には、その種類のやることは作れません";

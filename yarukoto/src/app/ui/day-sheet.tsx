@@ -27,7 +27,7 @@ export function DaySheet({ date }: { date: string }) {
   const ok = achieved(snap.results, date);
   const off = ok ? undefined : dayOff(snap.daysOff, date);
   const rest = off?.status === "approved"; // 有給で1日お休み
-  const game = !little && gameOK(snap.results, date);
+  const game = !little && gameOK(snap.results, snap.daysOff, date);
   const canCheck = !fut && (parent || date === today);
   const canAdd = parent ? date >= today : date === today && !little;
   // まとめて承認できるのは親のやることだけ（子どもが足した項目は1件ずつポイントを決めて承認）

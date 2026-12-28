@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { archiveRewardAction, cancelRequestAction, decideRequestAction, piggyCancelAction, piggyDecideAction, piggyRequestAction, requestRewardAction, saveRewardAction } from "@/app/actions";
-import { achieved, dayOff, EMPTY_PIGGY, isDate, md, weekday, type RedemptionStatus } from "@/lib/model";
+import { achieved, addDays, DAY_OFF_BACK, dayOff, EMPTY_PIGGY, isDate, md, weekday, type RedemptionStatus } from "@/lib/model";
 import { useApp } from "./ctx";
 import { Icon } from "./icons";
 import { Piggy } from "./piggy";
@@ -199,9 +199,10 @@ export function DayOffForm({ rewardId }: { rewardId: string }) {
   const [date, setDate] = useState("");
   if (!w) return null;
   const ok = isDate(date);
+  const min = addDays(today, -DAY_OFF_BACK);
   const taken = ok ? dayOff(snap.daysOff, date) : undefined;
   const error = !ok ? null
-    : date < today ? "今日からあとの日を選んでね"
+    : date < min ? `${DAY_OFF_BACK}日前までの日を選んでね`
       : achieved(snap.results, date) ? "その日はもう花丸だよ。ほかの日を選んでね"
         : taken ? (taken.status === "approved" ? "その日はもうお休みだよ" : "その日はもう申請しているよ")
           : null;
@@ -213,9 +214,9 @@ export function DayOffForm({ rewardId }: { rewardId: string }) {
       if (r?.ok) setOverlay(null);
     }}>
       <div className="sh"><h2>いつ お休みする？</h2><button type="button" className="x" aria-label="閉じる" onClick={() => setOverlay(null)}>×</button></div>
-      <label className="f">休む日<input required type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      <label className="f">休む日<input required type="date" min={min} value={date} onChange={(e) => setDate(e.target.value)} /></label>
       {error ? <p className="err" role="alert">{error}</p>
-        : <p className="sub">{ok ? `${mdw(date)}を1日お休みにするよ。` : ""}おうちの人がOKすると、{w.cost}pt使ってお休みになるよ。お休みの日は花丸はつかないけど、連続記録は途切れないよ。</p>}
+        : <p className="sub">{ok ? `${mdw(date)}を1日お休みにするよ。` : `休んだあとからでも、${DAY_OFF_BACK}日前まで申請できるよ。`}おうちの人がOKすると、{w.cost}pt使ってお休みになるよ。お休みの日は花丸はつかないけど、連続記録は途切れないし、次の日はゲームOKだよ。</p>}
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn" disabled={!ok || error != null}>{w.cost}ptで申請する</button>
       </div>

@@ -55,8 +55,8 @@ test("花丸の条件：3つの種類それぞれ1つ以上が申請済み", () 
 
 test("ゲームOK：前の日に花丸が確定している", () => {
   const results = [{ kid_id: "k", date: "2026-12-07", manual: false, achieved_at: "" }];
-  assert.ok(gameOK(results, "2026-12-08"));
-  assert.ok(!gameOK(results, "2026-12-07"));
+  assert.ok(gameOK(results, [], "2026-12-08"));
+  assert.ok(!gameOK(results, [], "2026-12-07"));
   assert.ok(achieved(results, "2026-12-07"));
 });
 
@@ -115,4 +115,11 @@ test("有給の日は、連続日数を増やさず途切れさせもしない",
   assert.equal(streak([], [off("2026-12-08", "approved")], "2026-12-09"), 0);
   assert.equal(dayOff([off("2026-12-07", "requested")], "2026-12-07")?.status, "requested");
   assert.equal(dayOff([], "2026-12-07"), undefined);
+});
+
+test("ゲームOK：承認済みの有給の翌日もOK。申請中はまだ", () => {
+  const off = (status: "requested" | "approved") => [{ kid_id: "k", date: "2026-12-07", status }];
+  assert.ok(gameOK([], off("approved"), "2026-12-08"));
+  assert.ok(!gameOK([], off("requested"), "2026-12-08"));
+  assert.ok(!gameOK([], off("approved"), "2026-12-07"));
 });

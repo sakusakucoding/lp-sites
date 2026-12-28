@@ -414,7 +414,10 @@ insert into ykc_checks(task_id, date, family_id, kid_id, category, points, statu
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 select t_assert(t_fails(format($q$ select ykc_request_reward(%L) $q$, :'rw_off')), '休む日がないと申請できない');
-select t_assert(t_fails(format($q$ select ykc_request_reward(%L, ykc_private.today() - 1) $q$, :'rw_off')), '過ぎた日は申請できない');
+select t_assert(t_fails(format($q$ select ykc_request_reward(%L, ykc_private.today() - 8) $q$, :'rw_off')), '8日前の日は申請できない');
+select ykc_request_reward(:'rw_off', ykc_private.today() - 7) as off0 \gset
+select t_assert((select day_off_date from ykc_redemptions where id = :'off0') = ykc_private.today() - 7, '7日前までは事後でも申請できる');
+select ykc_cancel_request(:'off0');
 select t_assert(t_fails(format($q$ select ykc_request_reward(%L, ykc_private.today()) $q$, :'rw_off')), 'もう花丸の日は申請できない');
 select t_assert(t_fails(format($q$ select ykc_request_reward(%L, ykc_private.today() + 3, %L) $q$, :'rw_off', :'k2')), 'ポイントなしの子どもは申請できない');
 select ykc_request_reward(:'rw_off', :'tmrw') as off1 \gset

@@ -16,7 +16,7 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
   const cats = catsOf(person.kind);
   const ok = achieved(snap.results, today);
   const off = dayOff(snap.daysOff, today)?.status === "approved";
-  const game = gameOK(snap.results, today);
+  const game = gameOK(snap.results, snap.daysOff, today);
   const done = doneCategories(snap.checks, today);
   const wait = appliedCategories(snap.checks, today);
   const todo = cats.filter((c) => !done.has(c) && !wait.has(c));
