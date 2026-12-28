@@ -403,6 +403,53 @@ select t_assert((select count(*) from ykc_piggy_withdrawals) = 0, 'よその家�
 select t_assert(t_fails($q$ insert into ykc_piggy_withdrawals(family_id, kid_id, amount, requested_by) values (gen_random_uuid(), gen_random_uuid(), 10, gen_random_uuid()) $q$), '直接は書き込めない');
 reset role;
 
+-- ===== 有給：休む日を選んで申請。承認された日は花丸が付かない
+reset role;
+select id as rw_off from ykc_rewards where family_id = :'fam' and day_off \gset
+select id as off_kid from ykc_kids where family_id = :'fam' and kind = 'points' order by sort limit 1 \gset
+select t_assert((select name from ykc_rewards where id = :'rw_off') = '有給申請権', '有給は休む日を選ぶメニュー');
+-- 残高を足す（昔の日のチェック）
+insert into ykc_checks(task_id, date, family_id, kid_id, category, points, status, checked_by)
+  values (:'t_dish', ykc_private.today() - 60, :'fam', :'off_kid', 'help', 500, 'approved', gen_random_uuid());
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert(t_fails(format($q$ select ykc_request_reward(%L) $q$, :'rw_off')), '休む日がないと申請できない');
+select t_assert(t_fails(format($q$ select ykc_request_reward(%L, ykc_private.today() - 1) $q$, :'rw_off')), '過ぎた日は申請できない');
+select t_assert(t_fails(format($q$ select ykc_request_reward(%L, ykc_private.today()) $q$, :'rw_off')), 'もう花丸の日は申請できない');
+select t_assert(t_fails(format($q$ select ykc_request_reward(%L, ykc_private.today() + 3, %L) $q$, :'rw_off', :'k2')), 'ポイントなしの子どもは申請できない');
+select ykc_request_reward(:'rw_off', :'tmrw') as off1 \gset
+select t_assert((select day_off_date from ykc_redemptions where id = :'off1') = :'tmrw', '休む日が残る');
+select t_assert(t_fails(format($q$ select ykc_request_reward(%L, %L) $q$, :'rw_off', :'tmrw')), '同じ日は二重に申請できない');
+select ykc_cancel_request(:'off1');
+select ykc_request_reward(:'rw_off', :'tmrw') as off2 \gset
+reset role;
+-- 申請中はまだ休みではない。承認で休みになり、3種類が承認済みでも花丸は付かない
+select t_assert(not ykc_private.is_day_off(:'off_kid', :'tmrw'), '申請中は休みではない');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select ykc_decide_request(:'off2', true);
+reset role;
+select t_assert(ykc_private.is_day_off(:'off_kid', :'tmrw'), '承認で休みになる');
+insert into ykc_checks(task_id, date, family_id, kid_id, category, points, status, checked_by)
+  select t, :'tmrw', :'fam', :'off_kid', c, 1, 'approved', gen_random_uuid()
+  from (values (:'t_dish'::uuid, 'help'), (:'t_drill'::uuid, 'learn'), (:'t_drum'::uuid, 'try')) v(t, c);
+select t_assert(not ykc_private.settle_kid(:'off_kid', :'tmrw'), '有給の日は花丸が付かない');
+select t_assert(not exists (select 1 from ykc_day_results where kid_id = :'off_kid' and date = :'tmrw'), '花丸の記録もない');
+-- 申請中に花丸が付いた日は承認できない（見送りはできる）
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select ykc_request_reward(:'rw_off', ykc_private.today() + 2) as off3 \gset
+reset role;
+insert into ykc_day_results(family_id, kid_id, date) values (:'fam', :'off_kid', ykc_private.today() + 2);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select t_assert(t_fails(format($q$ select ykc_decide_request(%L, true) $q$, :'off3')), '花丸の日の有給は承認できない');
+select ykc_decide_request(:'off3', false);
+-- メニューの修正は、指定しなければ有給の設定を変えない
+select ykc_upsert_reward(:'rw_off', '有給', 60);
+select t_assert((select day_off from ykc_rewards where id = :'rw_off'), '名前を変えても有給のまま');
+reset role;
+
 -- anon は何もできない
 set role anon;
 select t_assert(t_fails($q$ select * from ykc_tasks $q$) or (select count(*) from ykc_tasks) = 0, 'anon は読めない');

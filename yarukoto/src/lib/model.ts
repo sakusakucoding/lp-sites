@@ -65,7 +65,7 @@ export type Comment = {
   created_at: string;
 };
 
-export type Reward = { id: string; name: string; cost: number; note: string | null; sort: number };
+export type Reward = { id: string; name: string; cost: number; note: string | null; sort: number; day_off: boolean }; // day_off=休む日を選んで申請するメニュー（有給）
 
 export type RedemptionStatus = "requested" | "approved" | "rejected" | "cancelled";
 export type Redemption = {
@@ -77,7 +77,11 @@ export type Redemption = {
   requested_by: string;
   requested_at: string;
   decided_at: string | null;
+  day_off_date: string | null; // 有給で休む日
 };
+
+/** 有給の日。requested=申請中、approved=休み（花丸は付かず、連続も途切れない） */
+export type DayOff = { kid_id: string; date: string; status: "requested" | "approved" };
 
 export type BonusPlay = { kid_id: string; date: string; points: number; finished_at: string | null };
 
@@ -108,6 +112,7 @@ export type Snapshot = {
   commentDays: string[]; // 表示中の月でチャットに書き込みがある日
   rewards: Reward[];
   redemptions: Redemption[];
+  daysOff: DayOff[]; // 有給の日（申請中と承認済み）
   points: Points;
   members: Member[];
   kids: Kid[]; // 子ども（ページ）の一覧。最初の子どもが先頭
@@ -123,6 +128,7 @@ export function forKid(snap: Snapshot, kidId: string): Snapshot {
     checks: snap.checks.filter((c) => c.kid_id === kidId),
     results: snap.results.filter((r) => r.kid_id === kidId),
     bonus: snap.bonus.filter((b) => b.kid_id === kidId),
+    daysOff: snap.daysOff.filter((d) => d.kid_id === kidId),
   };
 }
 
@@ -226,6 +232,24 @@ export function meetsCondition(checks: Check[], date: string) {
 /** 花丸が確定しているか（一度確定したら、チェックを外してもタスクが変わっても消えない） */
 export function achieved(results: DayResult[], date: string) {
   return results.some((r) => r.date === date);
+}
+
+/** その日の有給（申請中か承認済み）。なければ undefined */
+export function dayOff(daysOff: DayOff[], date: string) {
+  return daysOff.find((d) => d.date === date);
+}
+
+/** 花丸の連続日数（今日がまだなら昨日から数える）。承認済みの有給の日は、数えずにとばす（途切れない） */
+export function streak(results: DayResult[], daysOff: DayOff[], today: string) {
+  const ok = new Set(results.map((r) => r.date));
+  const off = new Set(daysOff.filter((d) => d.status === "approved").map((d) => d.date));
+  let d = ok.has(today) ? today : addDays(today, -1);
+  let n = 0;
+  while (ok.has(d) || off.has(d)) {
+    if (ok.has(d)) n++;
+    d = addDays(d, -1);
+  }
+  return n;
 }
 
 /** その日はゲームOKか：前の日に花丸が確定している */

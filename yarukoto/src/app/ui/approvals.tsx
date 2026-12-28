@@ -48,7 +48,7 @@ export function ApprovalsView() {
         <div className="inbox" style={{ marginTop: 10 }}>
           {requests.map((r) => (
             <div key={r.id} className="irow">
-              <span className="nm">{r.reward_name}</span><span className="badge pt">{r.cost}pt</span>
+              <span className="nm">{r.reward_name}</span><span className="badge pt">{r.cost}pt</span>{r.day_off_date && <span className="badge off">{md(r.day_off_date)}（{WDK[weekday(r.day_off_date)]}）に休む</span>}
               <div className="row">
                 <button className="btn sm blue" disabled={snap.points.balance < r.cost} onClick={() => act(() => decideRequestAction(snap.month, r.id, true), { ok: `${r.cost}pt 使いました` })}>承認</button>
                 <button className="btn sm ghost" onClick={() => act(() => decideRequestAction(snap.month, r.id, false))}>見送り</button>

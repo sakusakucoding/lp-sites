@@ -49,16 +49,21 @@ export function demoSnapshot(role: Role): Snapshot {
     bonus: [],
     commentDays: [today, addDays(today, -2)],
     rewards: [
-      { id: "r2", name: "有給申請権", cost: 50, note: "お手伝い1回免除", sort: 1 },
-      { id: "r3", name: "夕食メニュー決定権", cost: 50, note: null, sort: 2 },
-      { id: "r4", name: "お出かけ先リクエスト権", cost: 100, note: null, sort: 3 },
-      { id: "r1", name: "翌月のおこづかい（1,000円分）", cost: 1000, note: null, sort: 0 },
+      { id: "r2", name: "有給申請券", cost: 30, note: "1日お休み（花丸の連続は途切れない）", sort: 1, day_off: true },
+      { id: "r3", name: "夕食メニュー決定権", cost: 50, note: null, sort: 2, day_off: false },
+      { id: "r4", name: "お出かけ先リクエスト権", cost: 100, note: null, sort: 3, day_off: false },
+      { id: "r1", name: "翌月のおこづかい（1,000円分）", cost: 1000, note: null, sort: 0, day_off: false },
     ],
     redemptions: [
-      { id: "x1", reward_id: "r3", reward_name: "夕食メニュー決定権", cost: 50, status: "requested", requested_by: "demo", requested_at: new Date().toISOString(), decided_at: null },
-      { id: "x2", reward_id: "r2", reward_name: "有給申請権", cost: 50, status: "approved", requested_by: "demo", requested_at: new Date(Date.now() - 6e8).toISOString(), decided_at: null },
+      { id: "x1", reward_id: "r3", reward_name: "夕食メニュー決定権", cost: 50, status: "requested", requested_by: "demo", requested_at: new Date().toISOString(), decided_at: null, day_off_date: null },
+      { id: "x3", reward_id: "r2", reward_name: "有給申請券", cost: 30, status: "requested", requested_by: "demo", requested_at: new Date().toISOString(), decided_at: null, day_off_date: addDays(today, 2) },
+      { id: "x2", reward_id: "r2", reward_name: "有給申請券", cost: 30, status: "approved", requested_by: "demo", requested_at: new Date(Date.now() - 6e8).toISOString(), decided_at: null, day_off_date: addDays(today, -6) },
     ],
-    points: { earned: 742, pending: 25, spent: 50, reserved: 50, balance: 692, available: 642 },
+    daysOff: [
+      { kid_id: "k1", date: addDays(today, -6), status: "approved" },
+      { kid_id: "k1", date: addDays(today, 2), status: "requested" },
+    ],
+    points: { earned: 742, pending: 25, spent: 30, reserved: 80, balance: 712, available: 632 },
     members: [
       { email: "papa@example.com", role: "parent", display_name: "おとうさん" },
       { email: "kid@example.com", role: "child", display_name: "むすめ" },

@@ -9,7 +9,7 @@ import { PiggyDrop } from "./piggy";
 import { Icon, type IconName } from "./icons";
 import { CalendarView } from "./calendar";
 import { DaySheet } from "./day-sheet";
-import { PointsView, RewardEditor } from "./points";
+import { DayOffForm, PointsView, RewardEditor } from "./points";
 import { TasksView, TaskEditor } from "./tasks";
 import { ApprovalsView } from "./approvals";
 import { SettingsView } from "./settings";
@@ -218,6 +218,7 @@ export function App({ initial, demo = false, initialKid = null, initialOverlay =
             {overlay.type === "day" && <DaySheet date={overlay.date} />}
             {overlay.type === "cele" && <Celebrate kidId={overlay.kidId} />}
             {overlay.type === "task" && <TaskEditor id={overlay.id} />}
+            {overlay.type === "dayoff" && <DayOffForm rewardId={overlay.rewardId} />}
             {overlay.type === "reward" && <RewardEditor id={overlay.id} />}
           </div>
         </div>

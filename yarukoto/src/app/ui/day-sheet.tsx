@@ -5,7 +5,7 @@ import {
   addDayTaskAction, approveAction, approveAllAction, checkAction, commentsAction, deleteCommentAction,
   postCommentAction, unapproveAction, uncheckAction,
 } from "@/app/actions";
-import { achieved, appliedCategories, catsOf, CAT_KID, CAT_NAME, dayTasks, doneCategories, gameOK, md, weekday, type Category, type Comment, type Task } from "@/lib/model";
+import { achieved, appliedCategories, catsOf, dayOff, CAT_KID, CAT_NAME, dayTasks, doneCategories, gameOK, md, weekday, type Category, type Comment, type Task } from "@/lib/model";
 import { useApp } from "./ctx";
 import { demoComments } from "@/lib/demo";
 import { Hanamaru } from "./hanamaru";
@@ -17,7 +17,7 @@ export function DaySheet({ date }: { date: string }) {
   const { snap, person, kid, parent, today, setOverlay, act } = useApp();
   const little = person.kind === "simple"; // ポイントなしの子ども：ポイント・ゲームOK・自由入力はなし
   const cats3 = catsOf(person.kind);
-  const [open, setOpen] = useState<Set<Category>>(() => new Set(date === today ? cats3 : []));
+  const [open, setOpen] = useState<Set<Category>>(() => new Set(date === today && dayOff(snap.daysOff, date)?.status !== "approved" ? cats3 : []));
   const fut = date > today;
   const list = dayTasks(snap.tasks, snap.checks, date);
   const checks = new Map(snap.checks.filter((c) => c.date === date).map((c) => [c.task_id, c]));
@@ -25,6 +25,8 @@ export function DaySheet({ date }: { date: string }) {
   const wait = appliedCategories(snap.checks, date);
   const result = snap.results.find((r) => r.date === date);
   const ok = achieved(snap.results, date);
+  const off = ok ? undefined : dayOff(snap.daysOff, date);
+  const rest = off?.status === "approved"; // 有給で1日お休み
   const game = !little && gameOK(snap.results, date);
   const canCheck = !fut && (parent || date === today);
   const canAdd = parent ? date >= today : date === today && !little;
@@ -44,14 +46,15 @@ export function DaySheet({ date }: { date: string }) {
         <button className="x" aria-label="閉じる" onClick={() => setOverlay(null)}>×</button>
       </div>
       {game && date <= today && <p className="pass" style={{ margin: "0 0 8px" }}><Icon name="game" />{kid ? "この日はゲームOK" : "この日はゲームOK"}</p>}
+      {off && <p className="done-msg rest">{rest ? (kid ? "この日は有給でお休み！" : "この日は有給でお休みです（花丸は付かず、連続は途切れません）") : (kid ? "この日の有給を申請中だよ" : "この日の有給が申請されています")}</p>}
       {ok ? (
         <p className="done-msg"><Hanamaru />{little ? `この日は花丸！貯金箱に${person.daily_yen}円入ったよ` : kid ? "この日は花丸！" : result?.manual ? "この日は花丸（親が達成にしました）" : "この日は花丸が確定しています"}</p>
-      ) : !fut ? (
+      ) : !fut && !rest ? (
         <div className="need" style={{ margin: "0 0 10px" }}>
           {cats3.map((c) => <span key={c} className={`${c} ${done.has(c) ? "on" : wait.has(c) ? "wait" : ""}`}><Icon name={done.has(c) ? "check" : c} />{kid ? CAT_KID[c] : CAT_NAME[c]}{!done.has(c) && wait.has(c) && <small>{kid ? "OK待ち" : "承認待ち"}</small>}</span>)}
         </div>
       ) : null}
-      {!ok && !fut && <p className="sub" style={{ margin: "0 0 8px" }}>{little ? <>ぜんぶできたら花丸がもらえるよ！<br />花丸がもらえると、貯金箱に{person.daily_yen}円入って、ゲームが1回できるよ。</> : <>やることをコンプリートすると花丸がもらえるよ！<br />花丸がもらえると、次の日はゲームOKになるよ。</>}</p>}
+      {!ok && !fut && !rest && <p className="sub" style={{ margin: "0 0 8px" }}>{little ? <>ぜんぶできたら花丸がもらえるよ！<br />花丸がもらえると、貯金箱に{person.daily_yen}円入って、ゲームが1回できるよ。</> : <>やることをコンプリートすると花丸がもらえるよ！<br />花丸がもらえると、次の日はゲームOKになるよ。</>}</p>}
 
       {cats3.map((c) => (
         <CategoryBlock key={c} date={date} cat={c} tasks={list.filter((t) => t.category === c)} checks={checks}

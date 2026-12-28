@@ -10,6 +10,7 @@ export type Overlay =
   | { type: "bonus"; date: string; kidId: string }
   | { type: "task"; id: string | null }
   | { type: "reward"; id: string | null }
+  | { type: "dayoff"; rewardId: string }
   | null;
 
 export type Ctx = {

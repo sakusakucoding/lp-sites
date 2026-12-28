@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addDays, addMonths, daysInMonth, isDate, jstToday, weekday, scheduled, dayTasks, meetsCondition, achieved, gameOK, bonusDate,
-  isParentMode, forKid, catsOf, type Snapshot, type Task, type Check, type Me,
+  isParentMode, forKid, streak, dayOff, catsOf, type Snapshot, type Task, type Check, type Me,
 } from "../src/lib/model.ts";
 
 test("日本時間の0時で日付が変わる（猶予なし）", () => {
@@ -85,16 +85,34 @@ test("子どもごとのページ：やること・チェック・花丸・ボ�
     checks: [{ ...C("a", "2026-12-08", "help"), kid_id: "k1" }, { ...C("b", "2026-12-08", "help"), kid_id: "k2" }],
     results: [{ kid_id: "k2", date: "2026-12-08", manual: false, achieved_at: "" }],
     bonus: [{ kid_id: "k1", date: "2026-12-08", points: 3, finished_at: "x" }],
+    daysOff: [{ kid_id: "k1", date: "2026-12-09", status: "approved" }],
   } as unknown as Snapshot;
   const k2 = forKid(snap, "k2");
   assert.deepEqual(k2.tasks.map((t) => t.id), ["b"]);
   assert.deepEqual(k2.checks.map((c) => c.task_id), ["b"]);
   assert.equal(k2.results.length, 1);
   assert.equal(k2.bonus.length, 0);
+  assert.equal(k2.daysOff.length, 0);
   assert.equal(forKid(snap, "k1").results.length, 0);
 });
 
 test("ポイントなしの子どもは、家のお手伝いとやってみようの2種類", () => {
   assert.deepEqual(catsOf("simple"), ["help", "try"]);
   assert.deepEqual(catsOf("points"), ["help", "learn", "try"]);
+});
+
+test("有給の日は、連続日数を増やさず途切れさせもしない", () => {
+  const R = (date: string) => ({ kid_id: "k", date, manual: false, achieved_at: date });
+  const off = (date: string, status: "requested" | "approved") => ({ kid_id: "k", date, status });
+  const results = ["2026-12-05", "2026-12-06", "2026-12-08"].map(R);
+  assert.equal(streak(results, [], "2026-12-09"), 1);
+  assert.equal(streak(results, [off("2026-12-07", "approved")], "2026-12-09"), 3);
+  // 申請中のうちは休みではない
+  assert.equal(streak(results, [off("2026-12-07", "requested")], "2026-12-09"), 1);
+  // 今日が有給でも、昨日までの連続はそのまま
+  assert.equal(streak(results, [off("2026-12-09", "approved")], "2026-12-09"), 1);
+  // 花丸が1日もなければ0
+  assert.equal(streak([], [off("2026-12-08", "approved")], "2026-12-09"), 0);
+  assert.equal(dayOff([off("2026-12-07", "requested")], "2026-12-07")?.status, "requested");
+  assert.equal(dayOff([], "2026-12-07"), undefined);
 });

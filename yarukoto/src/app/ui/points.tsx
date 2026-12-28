@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { archiveRewardAction, cancelRequestAction, decideRequestAction, piggyCancelAction, piggyDecideAction, piggyRequestAction, requestRewardAction, saveRewardAction } from "@/app/actions";
-import { EMPTY_PIGGY, md, weekday, type RedemptionStatus } from "@/lib/model";
+import { achieved, dayOff, EMPTY_PIGGY, isDate, md, weekday, type RedemptionStatus } from "@/lib/model";
 import { useApp } from "./ctx";
 import { Icon } from "./icons";
 import { Piggy } from "./piggy";
@@ -10,6 +10,10 @@ import { Piggy } from "./piggy";
 const STATUS_KID: Record<RedemptionStatus, string> = { requested: "申請中", approved: "使った", rejected: "今回はなし", cancelled: "取り消し" };
 const STATUS: Record<RedemptionStatus, string> = { requested: "申請中", approved: "承認（使用済み）", rejected: "見送り", cancelled: "取り下げ" };
 const day = (iso: string) => new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" }).format(new Date(iso));
+
+const WDK = ["日", "月", "火", "水", "木", "金", "土"];
+/** 12/30（水） */
+const mdw = (d: string) => `${md(d)}（${WDK[weekday(d)]}）`;
 
 /** ポイントと交換メニュー（利用申請ページ） */
 export function PointsView() {
@@ -20,7 +24,6 @@ export function PointsView() {
 /** ポイントなしの子ども：貯金箱。いまの残高を出しつつ、入った累積と払い戻しの記録を残す。払い戻しは10円単位で申請→親が承認 */
 function PiggyView() {
   const { snap, all, person, kid, parent, act } = useApp();
-  const WDK = ["日", "月", "火", "水", "木", "金", "土"];
   const p = all.piggy[person.id] ?? EMPTY_PIGGY;
   const reqs = all.piggyReqs.filter((r) => r.kid_id === person.id);
   const waiting = reqs.filter((r) => r.status === "requested");
@@ -129,7 +132,7 @@ function PointsBody() {
           <div className="inbox" style={{ marginTop: 10 }}>
             {requests.map((r) => (
               <div key={r.id} className="irow">
-                <span className="nm">{r.reward_name}</span><span className="badge pt">{r.cost}pt</span><span className="d">{day(r.requested_at)}</span>
+                <span className="nm">{r.reward_name}</span><span className="badge pt">{r.cost}pt</span>{r.day_off_date ? <span className="badge off">{mdw(r.day_off_date)} に休む</span> : <span className="d">{day(r.requested_at)}</span>}
                 <div className="row">
                   <button className="btn sm blue" onClick={() => act(() => decideRequestAction(snap.month, r.id, true), { ok: `${r.cost}pt 使いました` })}>承認</button>
                   <button className="btn sm ghost" onClick={() => act(() => decideRequestAction(snap.month, r.id, false))}>見送り</button>
@@ -158,7 +161,8 @@ function PointsBody() {
                 <button className="btn sm ghost" onClick={() => setOverlay({ type: "reward", id: w.id })}>直す</button>
               ) : (
                 <button className="btn sm" disabled={!can} onClick={() => {
-                  if (window.confirm(`「${w.name}」を${w.cost}ptで申請する？`)) void act(() => requestRewardAction(snap.month, w.id), { ok: "申請したよ！" });
+                  if (w.day_off) setOverlay({ type: "dayoff", rewardId: w.id });
+                  else if (window.confirm(`「${w.name}」を${w.cost}ptで申請する？`)) void act(() => requestRewardAction(snap.month, w.id), { ok: "申請したよ！" });
                 }}>{can ? "申請" : `あと${w.cost - p.available}pt`}</button>
               )}
             </div>
@@ -172,7 +176,7 @@ function PointsBody() {
         <ul className="hist">
           {snap.redemptions.map((r) => (
             <li key={r.id}>
-              <span>{day(r.requested_at)} {r.reward_name}（{r.cost}pt）</span>
+              <span>{day(r.requested_at)} {r.reward_name}（{r.cost}pt）{r.day_off_date && <b className="offd">休む日 {mdw(r.day_off_date)}</b>}</span>
               <span className="row">
                 <span className={`pill st-${r.status}`}>{kid ? STATUS_KID[r.status] : STATUS[r.status]}</span>
                 {kid && r.status === "requested" && r.requested_by === snap.me.user_id && (
@@ -188,22 +192,55 @@ function PointsBody() {
   );
 }
 
+/** 有給の申請：休む日を選ぶ */
+export function DayOffForm({ rewardId }: { rewardId: string }) {
+  const { snap, person, today, act, setOverlay } = useApp();
+  const w = snap.rewards.find((r) => r.id === rewardId);
+  const [date, setDate] = useState("");
+  if (!w) return null;
+  const ok = isDate(date);
+  const taken = ok ? dayOff(snap.daysOff, date) : undefined;
+  const error = !ok ? null
+    : date < today ? "今日からあとの日を選んでね"
+      : achieved(snap.results, date) ? "その日はもう花丸だよ。ほかの日を選んでね"
+        : taken ? (taken.status === "approved" ? "その日はもうお休みだよ" : "その日はもう申請しているよ")
+          : null;
+  return (
+    <form onSubmit={async (e) => {
+      e.preventDefault();
+      if (!ok || error) return;
+      const r = await act(() => requestRewardAction(snap.month, w.id, { date, kidId: person.id }), { ok: "申請したよ！" });
+      if (r?.ok) setOverlay(null);
+    }}>
+      <div className="sh"><h2>いつ お休みする？</h2><button type="button" className="x" aria-label="閉じる" onClick={() => setOverlay(null)}>×</button></div>
+      <label className="f">休む日<input required type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      {error ? <p className="err" role="alert">{error}</p>
+        : <p className="sub">{ok ? `${mdw(date)}を1日お休みにするよ。` : ""}おうちの人がOKすると、{w.cost}pt使ってお休みになるよ。お休みの日は花丸はつかないけど、連続記録は途切れないよ。</p>}
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn" disabled={!ok || error != null}>{w.cost}ptで申請する</button>
+      </div>
+    </form>
+  );
+}
+
 export function RewardEditor({ id }: { id: string | null }) {
   const { snap, act, setOverlay } = useApp();
   const w = id ? snap.rewards.find((r) => r.id === id) : null;
   const [name, setName] = useState(w?.name ?? "");
   const [cost, setCost] = useState(String(w?.cost ?? 50));
   const [note, setNote] = useState(w?.note ?? "");
+  const [off, setOff] = useState(w?.day_off ?? false);
   return (
     <form onSubmit={async (e) => {
       e.preventDefault();
-      const r = await act(() => saveRewardAction(snap.month, { id, name, cost: Number(cost), note }), { ok: "保存しました" });
+      const r = await act(() => saveRewardAction(snap.month, { id, name, cost: Number(cost), note, dayOff: off }), { ok: "保存しました" });
       if (r?.ok) setOverlay(null);
     }}>
       <div className="sh"><h2>{id ? "交換メニューを直す" : "交換メニューを追加"}</h2><button type="button" className="x" aria-label="閉じる" onClick={() => setOverlay(null)}>×</button></div>
       <label className="f">名前<input required maxLength={30} value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label className="f">必要なポイント<input required type="number" inputMode="numeric" min={1} max={100000} value={cost} onChange={(e) => setCost(e.target.value)} /></label>
-      <label className="f">ひとこと（任意）<input maxLength={60} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：お手伝い1回免除" /></label>
+      <label className="f">ひとこと（任意）<input maxLength={60} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：好きなメニューをリクエスト" /></label>
+      <label className="ck"><input type="checkbox" checked={off} onChange={(e) => setOff(e.target.checked)} />休む日を選んで申請する（有給）</label>
       <p className="sub">すでに出ている申請は、申請したときの名前とポイントのままです。</p>
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn">保存</button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { addMonths, achieved, bonusDate, catsOf, EMPTY_PIGGY, jstToday, appliedCategories, CAT_KID, CAT_NAME, daysInMonth, doneCategories, gameOK, weekday, addDays, type Snapshot } from "@/lib/model";
+import { addMonths, achieved, bonusDate, catsOf, EMPTY_PIGGY, jstToday, appliedCategories, CAT_KID, CAT_NAME, daysInMonth, doneCategories, gameOK, weekday, dayOff, streak } from "@/lib/model";
 import { approveAllAction } from "@/app/actions";
 import { useApp } from "./ctx";
 import { Hanamaru } from "./hanamaru";
@@ -9,24 +9,13 @@ import { Icon } from "./icons";
 const WDK = ["日", "月", "火", "水", "木", "金", "土"];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-/** 花丸の連続日数（今日がまだなら昨日から数える） */
-function streak(snap: Snapshot, today: string) {
-  let d = achieved(snap.results, today) ? today : addDays(today, -1);
-  let n = 0;
-  const set = new Set(snap.results.map((r) => r.date));
-  while (set.has(d)) {
-    n++;
-    d = addDays(d, -1);
-  }
-  return n;
-}
-
 /** 今日の様子：ゲームの状況と、あと何をがんばればよいかのひとこと */
 function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
   const { snap, person, all, kid, today, setOverlay, act } = useApp();
   const little = person.kind === "simple"; // ポイントなしの子ども（貯金箱）
   const cats = catsOf(person.kind);
   const ok = achieved(snap.results, today);
+  const off = dayOff(snap.daysOff, today)?.status === "approved";
   const game = gameOK(snap.results, today);
   const done = doneCategories(snap.checks, today);
   const wait = appliedCategories(snap.checks, today);
@@ -48,6 +37,7 @@ function Hello({ onOpenInbox }: { onOpenInbox: () => void }) {
 
   const big = ok
     ? little ? `今日は花丸！貯金箱に${person.daily_yen}円入ったよ` : "今日は花丸！よくがんばったね"
+    : off ? (kid ? "今日は有給でお休み！ゆっくりしてね" : "今日は有給でお休みです")
     : todo.length === cats.length
       ? "今日のやることを始めよう！"
       : todo.length
@@ -86,13 +76,15 @@ function Cell({ date }: { date: string }) {
   const { snap, today, setOverlay } = useApp();
   const fut = date > today;
   const ok = achieved(snap.results, date);
+  const off = dayOff(snap.daysOff, date);
   const msg = snap.commentDays.includes(date);
   const d = Number(date.slice(8));
-  const label = `${d}日${ok ? " 花丸" : ""}${msg ? " チャットあり" : ""}`;
+  const label = `${d}日${ok ? " 花丸" : ""}${off ? (off.status === "approved" ? " 有給" : " 有給を申請中") : ""}${msg ? " チャットあり" : ""}`;
   return (
-    <button className={`c ${date === today ? "now" : ""} ${fut ? "fut" : ""} ${ok ? "ok" : ""}`} aria-label={label} onClick={() => setOverlay({ type: "day", date })}>
+    <button className={`c ${date === today ? "now" : ""} ${fut ? "fut" : ""} ${ok ? "ok" : ""} ${off && !ok ? "lv" : ""}`} aria-label={label} onClick={() => setOverlay({ type: "day", date })}>
       <b>{d}</b>
       {ok && <Hanamaru />}
+      {off && !ok && <span className={`leave ${off.status}`}>{off.status === "approved" ? "有給" : "申請中"}</span>}
       {msg && <i className="msg" />}
     </button>
   );
@@ -122,6 +114,7 @@ export function CalendarView({ onOpenInbox }: { onOpenInbox: () => void }) {
         </div>
         <div className="legend">
           <span><Hanamaru />花丸</span>
+          {!little && <span><i className="leave approved">有給</i>お休み</span>}
           <span><i className="sw" style={{ background: "var(--sky)", borderRadius: "50%", width: 12, height: 12 }} />チャット</span>
         </div>
         {snap.month !== today.slice(0, 7) && (
@@ -130,7 +123,7 @@ export function CalendarView({ onOpenInbox }: { onOpenInbox: () => void }) {
       </section>
       <section className="stats">
         <div className="stat"><b>{monthOk}<small>日</small></b><span>{kid ? "今月の花丸" : "この月の花丸"}</span></div>
-        <div className="stat"><b>{streak(snap, today)}<small>日</small></b><span>連続</span></div>
+        <div className="stat"><b>{streak(snap.results, snap.daysOff, today)}<small>日</small></b><span>連続</span></div>
         {little
           ? <div className="stat"><b>{(all.piggy[person.id] ?? EMPTY_PIGGY).balance}<small>円</small></b><span>貯金箱</span></div>
           : <div className="stat"><b>{snap.points.balance}<small>pt</small></b><span>{kid ? "使えるポイント" : "確定ポイント"}</span></div>}

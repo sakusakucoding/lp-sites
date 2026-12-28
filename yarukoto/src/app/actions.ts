@@ -28,6 +28,10 @@ function message(e: unknown): string {
   if (m.includes("pin must be 4 digits")) return "番号は数字4けたです";
   if (m.includes("bonus already played")) return "このボーナスは もう あそんだよ";
   if (m.includes("bonus not available")) return "いまは ボーナスが ないよ";
+  if (m.includes("day off date required")) return "休む日を選んでね";
+  if (m.includes("day off in the past")) return "休む日は 今日からあとの日を選んでね";
+  if (m.includes("day already achieved")) return "その日はもう花丸なので、有給は使えません";
+  if (m.includes("day off already requested")) return "その日はもう有給を申請しています";
   if (m.includes("bad category")) return "この子には、その種類のやることは作れません";
   if (m.includes("kid not found")) return "その子は見つかりません";
   if (m.includes("child only")) return "ボーナスゲームは子どものアカウントで あそべるよ";
@@ -156,8 +160,9 @@ export async function deleteCommentAction(d: string, id: string) {
 }
 
 // ---- 交換
-export async function requestRewardAction(month: string, rewardId: string) {
-  return run(month, "ykc_request_reward", { p_reward: rewardId });
+export async function requestRewardAction(month: string, rewardId: string, dayOff?: { date: string; kidId: string }) {
+  if (dayOff && !isDate(dayOff.date)) return { ok: false, error: "休む日を選んでね" } as ActionResult;
+  return run(month, "ykc_request_reward", dayOff ? { p_reward: rewardId, p_date: dayOff.date, p_kid: dayOff.kidId } : { p_reward: rewardId });
 }
 export async function cancelRequestAction(month: string, id: string) {
   return run(month, "ykc_cancel_request", { p_id: id });
@@ -165,10 +170,10 @@ export async function cancelRequestAction(month: string, id: string) {
 export async function decideRequestAction(month: string, id: string, approve: boolean) {
   return run(month, "ykc_decide_request", { p_id: id, p_approve: approve });
 }
-export async function saveRewardAction(month: string, input: { id: string | null; name: string; cost: number; note: string }) {
+export async function saveRewardAction(month: string, input: { id: string | null; name: string; cost: number; note: string; dayOff: boolean }) {
   const nm = text(input.name, 30);
   if (!nm) return { ok: false, error: "名前を入れてください" } as ActionResult;
-  return run(month, "ykc_upsert_reward", { p_id: input.id || null, p_name: nm, p_cost: int(input.cost, 1, 100000), p_note: text(input.note, 60) });
+  return run(month, "ykc_upsert_reward", { p_id: input.id || null, p_name: nm, p_cost: int(input.cost, 1, 100000), p_note: text(input.note, 60), p_day_off: input.dayOff === true });
 }
 export async function archiveRewardAction(month: string, id: string) {
   return run(month, "ykc_archive_reward", { p_id: id });
