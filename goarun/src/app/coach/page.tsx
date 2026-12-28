@@ -14,7 +14,7 @@ export default async function CoachPage() {
       <h1 className="title">コーチ</h1>
       <section className="card stack">
         <h2>相談テーマ</h2>
-        <form action={createThread} className="inline">
+        <form action={createThread} className="input-row">
           <input name="title" required maxLength={60} placeholder="例：膝が気になる週" aria-label="新しい相談テーマ" />
           <button className="btn small">始める</button>
         </form>

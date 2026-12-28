@@ -25,7 +25,7 @@ export function NoteForm({
         });
       }}
     >
-      <div className="inline">
+      <div className="input-row">
         <input value={text} maxLength={200} required placeholder="例：週4回まで、木曜はポイント練" aria-label="コーチノート" onChange={(e) => setText(e.target.value)} />
         <button className="btn small" disabled={busy}>残す</button>
       </div>

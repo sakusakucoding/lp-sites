@@ -19,7 +19,7 @@
   .card { @apply rounded-2xl p-4; background: var(--card); }
   .stack { @apply flex flex-col gap-3; }
   .row { @apply flex items-center justify-between gap-2; }
-  .inline { @apply flex gap-2; }
+  .input-row { @apply flex gap-2; }
   .pair { @apply grid grid-cols-2 gap-3; }
   .field { @apply flex min-w-0 flex-col gap-1 text-sm; }
   .sub { @apply text-sm; color: var(--sub); }
