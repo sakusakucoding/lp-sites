@@ -692,6 +692,26 @@ body.lock { overflow: hidden; }
   .modal-photo { height: 44vh; }
   .map-focus { grid-template-columns: 96px 1fr; }
   .map-focus ul { display: none; }
+
+  /* 冒頭：見出しがメニューの下に潜らないように、1行に収まる大きさにする */
+  .hero-inner { padding-top: 88px; }
+  .hero-title { font-size: min(2.5rem, 9.2vw); }
+  /* 指で押しやすい高さにする */
+  .nav a { padding: 12px 0; }
+  /* 図鑑カード（小）：タグと名前がカードの上にはみ出さないようにする */
+  .card-tags { gap: 4px; margin-bottom: 8px; }
+  .card .tag { padding: 1px 8px; font-size: .62rem; letter-spacing: .06em; }
+  .card .sci { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card:not(.big):not(.wide) .range { display: none; }
+}
+@media (max-width: 360px) {
+  .nav { gap: 8px; font-size: .68rem; letter-spacing: 0; }
+  .scroll-cue { display: none; }
+  .hero-lead { margin-top: 18px; }
+  .hero-stats { margin: 20px 0 24px; }
+  .card-body { padding: 12px; }
+  .type-card { aspect-ratio: 3 / 5.4; }
+  .type-card-body { padding: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

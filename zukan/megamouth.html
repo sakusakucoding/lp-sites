@@ -21,6 +21,24 @@
             display: block;
             background: linear-gradient(to bottom, #06152d 0%, #030a1a 70%, #01040d 100%);
         }
+        /* 画面が低いときは、開始・結果画面の中をスクロールできるようにする */
+        #startScreen, #resultScreen { justify-content: flex-start; overflow-y: auto; touch-action: pan-y; }
+        #startScreen > div, #resultScreen > div { margin: auto; }
+        #startScreen h1 { font-size: min(3rem, 11.8vw); line-height: 1.05; }
+        #hud > div { white-space: nowrap; }
+        @media (max-width: 480px) {
+            #hud { padding: 10px; }
+            #hud > div:not(#comboDisplay) { padding: 6px 12px; gap: 8px; }
+            #hud .text-3xl { font-size: 1.5rem; line-height: 1.75rem; }
+            #comboDisplay { position: absolute; top: 64px; left: 0; right: 0; text-align: center; }
+        }
+        @media (max-width: 480px), (max-height: 620px) {
+            #startScreen, #resultScreen { padding: 14px; }
+            #startScreen .h-32 { width: 9rem; height: 5.5rem; margin: 6px 0; }
+            #startScreen .mb-6 { margin-bottom: 12px; padding: 10px 12px; }
+            #startScreen strong { white-space: nowrap; }
+            #startButton, #restartButton { padding-top: 12px; padding-bottom: 12px; }
+        }
         @keyframes pulse-glow {
             0%, 100% { opacity: 0.8; transform: scale(1); }
             50% { opacity: 1; transform: scale(1.05); }
@@ -263,7 +281,10 @@
         }
 
         window.addEventListener('mousemove', updatePointer);
-        window.addEventListener('touchmove', (e) => { updatePointer(e); e.preventDefault(); }, { passive: false });
+        window.addEventListener('touchmove', (e) => {
+            if (e.target.closest && e.target.closest('#startScreen, #resultScreen')) return; // 開始・結果画面ではスクロールを止めない
+            updatePointer(e); e.preventDefault();
+        }, { passive: false });
         window.addEventListener('touchstart', (e) => { updatePointer(e); }, { passive: true });
 
         const keys = {};

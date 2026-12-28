@@ -36,6 +36,22 @@
       50% { transform: translateY(-6px); }
     }
 
+    .fixed.inset-0 { overflow-y: auto; }
+    .fixed.inset-0 > div { margin: auto; }
+    header h1, header button { white-space: nowrap; }
+    header button { min-height: 36px; }
+    @media (max-width: 380px) {
+      header > div { padding-left: 10px !important; padding-right: 10px !important; }
+      header h1 { font-size: 1rem !important; letter-spacing: 0 !important; }
+      header button { padding-left: 10px !important; padding-right: 10px !important; }
+      header button i, header .text-2xl { display: none !important; }
+    }
+    @media (max-width: 310px) {
+      header h1 { font-size: .8rem !important; }
+      header .gap-2 { gap: 4px; }
+      header button { padding-left: 7px !important; padding-right: 7px !important; }
+    }
+
     .float-anim {
       animation: float 3s ease-in-out infinite;
     }
@@ -138,7 +154,7 @@
             🟢 イージー
           </span>
         </div>
-        <button onclick="switchView('select')" class="text-slate-400 hover:text-slate-200 font-bold ml-1">
+        <button onclick="switchView('select')" class="text-slate-400 hover:text-slate-200 font-bold ml-1 px-2 py-2.5 -my-2 whitespace-nowrap">
           <i class="fa-solid fa-arrow-left mr-1"></i>戻る
         </button>
       </div>

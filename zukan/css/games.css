@@ -72,5 +72,7 @@
   .game-tabs { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; }
   .game-tabs button { padding: 7px 12px; border-radius: 10px; font-size: .8rem; }
   .stage-info span, .stage-btn span { display: none; }
-  .frame-wrap { height: calc(100svh - 250px); min-height: 420px; }
+  .stage-btn { min-width: 44px; min-height: 40px; justify-content: center; }
+  /* ゲームの枠を画面いっぱい近くまで広げる（狭い枠だと選択肢やボタンが収まらないため） */
+  .frame-wrap { height: calc(100svh - 130px); min-height: 480px; }
 }

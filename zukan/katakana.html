@@ -19,6 +19,59 @@
             touch-action: manipulation;
         }
 
+        /* 画面が低いときは、窓の中をスクロールできるようにする（上下が切れてボタンが押せなくなるのを防ぐ） */
+        .fixed.inset-0 { overflow-y: auto; }
+        .fixed.inset-0 > div { margin: auto; }
+
+        /* 画面の高さに合わせてステージを縮め、4つの選択肢がいつも画面内に入るようにする */
+        body { height: 100vh; height: 100dvh; min-height: 0 !important; overflow-x: hidden !important; overflow-y: auto !important; }
+        main { min-height: 150px; }
+        #stage { height: 100% !important; max-height: 20rem; min-height: 150px; }
+        header, footer { flex-shrink: 0; }
+        header .rounded-full { white-space: nowrap; }
+        #hint-board { white-space: nowrap; }
+        #btn-toggle-hint { min-height: 32px; }
+        .btn-toggle-heart { padding: 6px; margin: -6px; }
+        #speed-select { min-height: 32px; }
+        @media (max-width: 640px) {
+            header { padding: 8px !important; gap: 6px !important; }
+            header .rounded-full { padding-left: 8px; padding-right: 8px; min-height: 40px; }
+            .lbl-sm { display: none; }
+            header > div, header .space-x-2 { flex-wrap: nowrap; }
+            header .space-x-2 > * + * { margin-left: 5px; }
+            footer { padding: 8px !important; margin-bottom: 0 !important; }
+            footer > div { padding: 10px !important; }
+            #choices-grid { gap: 8px !important; }
+            .btn-choice { font-size: min(1.5rem, 6.4vw) !important; line-height: 1.3 !important; letter-spacing: 0 !important; padding: 14px 4px !important; white-space: nowrap; }
+            .btn-choice[data-long] { font-size: min(1.4rem, 4.6vw) !important; }
+            .btn-choice { min-height: 60px; }
+            #hint-board { left: 8px; top: 8px; padding: 4px 8px; }
+            #hint-board > span:first-child { display: none; }
+            #countdown { right: 8px; top: 8px; }
+        }
+        @media (max-width: 400px) {
+            .lbl-xs { display: none; }
+            #overlay-title { font-size: min(1.5rem, 6.2vw); }
+        }
+        @media (max-width: 360px) {
+            #speed-select { font-size: .68rem; padding: 2px; max-width: 92px; }
+            #zukan-modal h3, #ranking-modal h3 { font-size: 1.05rem; padding: 0 28px; }
+            #btn-start-ranking, #btn-start-zukan { font-size: .75rem !important; }
+        }
+        @media (max-height: 700px) {
+            header { padding-top: 6px !important; padding-bottom: 4px !important; }
+            main { margin-top: 2px !important; margin-bottom: 2px !important; }
+            footer { padding-top: 4px !important; padding-bottom: 6px !important; }
+            footer > div { padding: 8px 10px !important; }
+            footer p { margin-bottom: 6px !important; }
+            #choices-grid { gap: 8px !important; }
+            .btn-choice { padding-top: 8px !important; padding-bottom: 8px !important; min-height: 48px; }
+            #overlay > div { padding: 16px !important; }
+            #overlay-icon { font-size: 2.5rem; margin-bottom: 4px; }
+            #overlay-msg { margin-bottom: 14px; }
+            #btn-start { padding-top: 12px; padding-bottom: 12px; }
+        }
+
         /* 全身歩行アニメーション */
         @keyframes walk-bounce {
             0%, 100% { transform: translateY(0) rotate(0deg); }
@@ -150,7 +203,7 @@
 <body class="bg-sky-200 min-h-screen flex flex-col justify-between overflow-hidden relative">
 
     <!-- 雲背景 -->
-    <div class="absolute top-6 left-0 w-full pointer-events-none z-0">
+    <div class="absolute top-0 left-0 w-full h-64 pt-6 overflow-hidden pointer-events-none z-0">
         <div class="cloud-1 absolute text-6xl opacity-80">☁️</div>
         <div class="cloud-2 absolute top-8 text-7xl opacity-70">☁️</div>
     </div>
@@ -159,19 +212,19 @@
     <header class="relative z-10 p-2 sm:p-4 flex flex-wrap justify-between items-center max-w-4xl mx-auto w-full gap-2">
         <div class="flex items-center space-x-2">
             <!-- スタートに戻るボタン -->
-            <button id="btn-back-to-start" class="bg-white/90 hover:bg-sky-50 backdrop-blur rounded-full px-3 py-1.5 shadow-md border-2 border-sky-300 flex items-center space-x-1 active:scale-95 transition-transform text-xs sm:text-sm font-bold text-sky-800">
+            <button id="btn-back-to-start" aria-label="スタートにもどる" class="bg-white/90 hover:bg-sky-50 backdrop-blur rounded-full px-3 py-1.5 shadow-md border-2 border-sky-300 flex items-center space-x-1 active:scale-95 transition-transform text-xs sm:text-sm font-bold text-sky-800">
                 <span>🏠</span>
-                <span>スタートにもどる</span>
+                <span class="lbl-sm">スタートにもどる</span>
             </button>
 
             <div class="bg-white/90 backdrop-blur rounded-full px-3 py-1.5 shadow-md border-2 border-sky-300 flex items-center space-x-1.5">
                 <span class="text-base sm:text-lg">📝</span>
-                <span class="text-xs sm:text-sm font-bold text-sky-800">だい <span id="question-num" class="text-base sm:text-xl text-sky-600 font-black">1</span> / <span id="total-questions" class="text-xs sm:text-sm text-gray-600">10</span> もん</span>
+                <span class="text-xs sm:text-sm font-bold text-sky-800"><span class="lbl-xs">だい </span><span id="question-num" class="text-base sm:text-xl text-sky-600 font-black">1</span> / <span id="total-questions" class="text-xs sm:text-sm text-gray-600">10</span><span class="lbl-xs"> もん</span></span>
             </div>
 
             <div class="bg-white/90 backdrop-blur rounded-full px-3 py-1.5 shadow-md border-2 border-sky-300 flex items-center space-x-1.5">
                 <span class="text-base sm:text-lg">⭐</span>
-                <span class="text-xs sm:text-sm font-bold text-yellow-600">せいかい: <span id="score" class="text-base sm:text-xl text-orange-500 font-black">0</span></span>
+                <span class="text-xs sm:text-sm font-bold text-yellow-600"><span class="lbl-sm">せいかい: </span><span id="score" class="text-base sm:text-xl text-orange-500 font-black">0</span></span>
             </div>
         </div>
 
@@ -180,9 +233,9 @@
             <div class="bg-white/90 backdrop-blur rounded-full px-2.5 py-1 shadow-md border-2 border-sky-300 flex items-center space-x-1">
                 <span class="text-xs font-bold text-gray-600 hidden sm:inline">スピード:</span>
                 <select id="speed-select" class="bg-sky-50 border border-sky-300 font-bold rounded-lg px-1.5 py-0.5 text-xs text-sky-800 focus:outline-none">
-                    <option value="15000">おそい (15秒)</option>
-                    <option value="10000" selected>ふつう (10秒)</option>
-                    <option value="5000">はやい (5秒)</option>
+                    <option value="15000">おそい 15秒</option>
+                    <option value="10000" selected>ふつう 10秒</option>
+                    <option value="5000">はやい 5秒</option>
                 </select>
             </div>
         </div>
@@ -192,7 +245,7 @@
     <main class="relative z-10 flex-1 flex flex-col justify-end max-w-4xl mx-auto w-full px-2 my-2">
         
         <!-- 背景の景観（木や草） -->
-        <div class="relative w-full h-64 sm:h-80 bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-200 rounded-3xl border-4 border-white shadow-xl overflow-hidden flex flex-col justify-end">
+        <div id="stage" class="relative w-full h-64 sm:h-80 bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-200 rounded-3xl border-4 border-white shadow-xl overflow-hidden flex flex-col justify-end">
             
             <!-- 遠景の山 -->
             <div class="absolute bottom-12 left-10 text-7xl opacity-40 select-none">🏔️</div>
@@ -211,9 +264,9 @@
                 </div>
 
             <!-- カウントダウンタイマー & ゲージ -->
-            <div class="absolute top-4 right-4 flex items-center space-x-2 z-20 max-w-[180px] sm:max-w-xs w-full justify-end">
+            <div id="countdown" class="absolute top-4 right-4 flex items-center space-x-2 z-20 max-w-[180px] sm:max-w-xs w-full justify-end">
                 <div class="bg-white/90 backdrop-blur rounded-full px-3 py-1 shadow-md border-2 border-sky-300 flex items-center space-x-1 shrink-0">
-                    <span class="text-xs sm:text-sm font-black text-sky-800">⏱️ のこり <span id="countdown-sec" class="text-base sm:text-lg text-rose-500 font-black">18</span>秒</span>
+                    <span class="text-xs sm:text-sm font-black text-sky-800">⏱️ <span class="lbl-xs">のこり </span><span id="countdown-sec" class="text-base sm:text-lg text-rose-500 font-black">18</span>秒</span>
                 </div>
                 <div class="flex-1 bg-white/70 h-4 rounded-full border-2 border-white p-0.5 overflow-hidden shadow-inner hidden sm:block">
                     <div id="timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 rounded-full transition-all duration-75" style="width: 100%;"></div>
@@ -672,6 +725,7 @@
                 const btn = document.createElement('button');
                 btn.className = `btn-choice ${BUTTON_COLORS[index % BUTTON_COLORS.length]} font-black text-2xl sm:text-3xl py-4 sm:py-5 px-3 rounded-2xl shadow-lg border-b-4 active:border-b-0 w-full tracking-wider flex items-center justify-center`;
                 btn.textContent = item.name;
+                if (item.name.length > 5) btn.dataset.long = ''; // 長い名前は狭い画面で文字を小さくする
                 
                 btn.addEventListener('click', () => {
                     initAudio();

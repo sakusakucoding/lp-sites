@@ -21,6 +21,10 @@
       color: #334155;
     }
 
+    /* 画面が低いときは、解説の窓の中をスクロールできるようにする */
+    #modal-result { overflow-y: auto; }
+    #modal-result > div { margin: auto; }
+
     .font-kiwi {
       font-family: 'Kiwi Maru', serif;
     }
@@ -113,7 +117,7 @@
 
       <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
         <span>図鑑達成度: <strong id="start-book-count" class="text-sky-600 text-sm">0</strong> / 100種</span>
-        <span>音量: <button onclick="toggleMute()" id="btn-mute" class="text-slate-600 hover:text-sky-600"><i class="fa-solid fa-volume-high text-base"></i></button></span>
+        <span>音量: <button onclick="toggleMute()" id="btn-mute" aria-label="音のオン・オフ" class="p-3 -m-2 text-slate-600 hover:text-sky-600"><i class="fa-solid fa-volume-high text-base"></i></button></span>
       </div>
     </div>
 
@@ -242,7 +246,7 @@
         <h2 class="text-xl font-bold text-sky-900 flex items-center gap-2">
           <i class="fa-solid fa-book-open text-emerald-500"></i> お魚漢字図鑑 (100種)
         </h2>
-        <button onclick="showStart()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold py-1.5 px-3 rounded-xl transition">
+        <button onclick="showStart()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold py-2.5 px-3 rounded-xl whitespace-nowrap shrink-0 transition">
           <i class="fa-solid fa-xmark"></i> 閉じる
         </button>
       </div>
@@ -308,7 +312,7 @@
       { id: 34, kanji: '九絵', reading: 'くえ', desc: 'クエは成長するにつれて体の模様が9回変化することから「九絵」と書く。', emoji: '🐟' },
       { id: 35, kanji: '栄螺', reading: 'さざえ', desc: '「栄」は小さな突起、「螺」は渦巻き状の貝を意味し、殻に突起があり渦を巻いていることに由来する。', emoji: '🐚' },
       { id: 36, kanji: '鯱', reading: 'しゃち', desc: 'シャチは大きな体と高い泳ぎの能力を持ち、海の王者として君臨することから魚へんに「虎」と書く。', emoji: '🐋' },
-      { id: 37, 太刀魚: '太刀魚', reading: 'たちうお', desc: '刀のように細長く銀色に輝く体型から名付けられた。立って泳ぐ習性から「立魚」とも書く。', emoji: '🐟' },
+      { id: 37, kanji: '太刀魚', reading: 'たちうお', desc: '刀のように細長く銀色に輝く体型から名付けられた。立って泳ぐ習性から「立魚」とも書く。', emoji: '🐟' },
       { id: 38, kanji: '沙魚', reading: 'はぜ', desc: '「沙」は砂の意味。ハゼが砂底を棲み処としており、細かな模様が砂地に馴染むことに由来する。', emoji: '🐟' },
       { id: 39, kanji: '河豚', reading: 'ふぐ', desc: '中国の河川にすむフグが知られており、丸く膨らんでブーブーと豚のような鳴き声を出すことに由来。', emoji: '🐡' },
       { id: 40, kanji: '翻車魚', reading: 'まんぼう', desc: '「翻車」とは水車を回す車輪のこと。マンボウの丸い姿が車輪に似ていることから名付けられた。', emoji: '🐠' },

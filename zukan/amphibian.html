@@ -17,6 +17,33 @@
             background-color: #031329;
         }
 
+        /* 画面が低いときは、窓の中をスクロールできるようにする（上下が切れてボタンが押せなくなるのを防ぐ） */
+        .fixed.inset-0 { overflow-y: auto; }
+        .fixed.inset-0 > div { margin: auto; }
+        body { height: 100vh; height: 100dvh; }
+        main { min-height: 0; }
+        header button { min-height: 36px; white-space: nowrap; }
+        #guide-overlay { width: max-content; max-width: calc(100% - 24px); }
+        @media (max-width: 480px) {
+            header { position: relative; }
+            header > div:first-child > div:first-child { padding-left: 12px; padding-right: 12px; }
+            #combo-container { position: absolute; top: calc(100% + 10px); right: 10px; white-space: nowrap; }
+        }
+        @media (max-width: 370px) {
+            header { padding-left: 8px !important; padding-right: 8px !important; }
+            header > div:first-child > div:first-child .text-sm { display: none; }
+            #timer-display { font-size: 1.2rem !important; }
+            header button { padding-left: 9px !important; padding-right: 9px !important; }
+        }
+        @media (max-width: 480px), (max-height: 660px) {
+            #start-modal > div { padding: 16px; }
+            #start-modal .w-20 { display: none; }
+            #start-modal h1 { font-size: min(1.5rem, 6vw); line-height: 1.3; }
+            #start-modal p { margin-bottom: 8px; }
+            #start-modal .rounded-2xl.p-4 { padding: 12px; margin-bottom: 12px; }
+            #start-btn { font-size: min(1.125rem, 4.8vw); }
+        }
+
         /* 画像風のポップなヘキサゴン/バッジ風グラデーション枠 */
         .arcade-timer-badge {
             background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
