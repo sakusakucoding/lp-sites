@@ -6,6 +6,6 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "dev": "vercel dev",
-    "test": "node tests/smoke.js"
+    "test": "node tests/smoke.js && node tests/store.js"
   }
 }
