@@ -4,7 +4,7 @@
   /* ====== 共通コード（core.js）：接続設定・マスターデータ・旅人ID ====== */
   const {
     sb, photoPublicURL, REGIONS, PREFS, CATEGORIES, CAT, store, uuid,
-    loadSpots, Traveler, markButtons,
+    loadSpots, Traveler, markButtons, captureFocus, keepFocus, initNav,
   } = window.KankoCore;
 
   /* ====== この端末だけの情報（localStorage） ======
@@ -98,14 +98,14 @@
 
   const heartSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.4 3.2 5 6.6 5c2 0 3.4 1.1 4.4 2.5C12 6.1 13.4 5 15.4 5c3.4 0 5.5 3.4 4.1 6.8C19.5 16.4 12 21 12 21z"/></svg>';
   const tags = (s, light = false) => `<div class="tags${light ? ' tags-light' : ''}">${s.cats.map(id => CAT[id] ? `<span class="tag">${CAT[id].icon} ${CAT[id].label}</span>` : '').join('')}</div>`;
-  const likeBtn = s => `<button class="like-btn${liked.has(s.id) ? ' liked' : ''}" data-like="${esc(s.id)}" aria-pressed="${liked.has(s.id)}" aria-label="${esc(s.name)}にいいね">${heartSvg}<span>${s.likes}</span></button>`;
+  const likeBtn = s => `<button class="like-btn${liked.has(s.id) ? ' liked' : ''}" data-like="${esc(s.id)}" aria-pressed="${liked.has(s.id)}" aria-label="${esc(s.name)}にいいね、${s.likes}件">${heartSvg}<span>${s.likes}</span></button>`;
   const rankBadge = n => `<span class="rank-badge${n <= 3 ? ' r' + n : ''}">${n}</span>`;
   const mineBadge = s => (isMine(s) ? '<span class="mine-badge">あなたの投稿</span>' : '');
 
   function spotCard(s, rank, { showPref = false } = {}) {
     return `
       <article class="spot-card" id="spot-${esc(s.id)}">
-        <button class="ph-btn" data-open="${esc(s.id)}" aria-label="${esc(s.name)}の詳細を見る">${ph(s)}${rankBadge(rank)}${mineBadge(s)}</button>
+        <button class="ph-btn" data-open="${esc(s.id)}" aria-label="${rank}位 ${esc(s.name)}の詳細を見る${isMine(s) ? '（あなたの投稿）' : ''}">${ph(s)}${rankBadge(rank)}${mineBadge(s)}</button>
         <div class="body">
           ${showPref ? `<span class="pref-badge">${esc(s.pref)} No.1</span>` : ''}
           <h4>${esc(s.name)}</h4>
@@ -256,13 +256,34 @@
         </div>` : ''}
       </div>`;
   }
+  let restoreOpener = () => {}; // 閉じたら、開いたボタンに操作位置を戻す
   function openModal(id) {
+    if (!modal.open) restoreOpener = captureFocus();
     state.modalId = id;
     renderModal();
     if (!modal.open) modal.showModal();
   }
-  modal.addEventListener('close', () => { state.modalId = null; });
+  modal.addEventListener('close', () => {
+    state.modalId = null;
+    restoreOpener();
+  });
   modal.addEventListener('click', e => { if (e.target === modal) modal.close(); });
+
+  // 描き直しても操作位置が消えないようにする
+  renderChips = keepFocus(renderChips); renderPurpose = keepFocus(renderPurpose); renderNational = keepFocus(renderNational);
+  renderRegions = keepFocus(renderRegions); renderPrefGrid = keepFocus(renderPrefGrid); renderPrefRanking = keepFocus(renderPrefRanking);
+  renderModal = keepFocus(renderModal);
+
+  /* ====== 入力エラー：文を出し、該当の欄に印を付けて操作位置を移す ====== */
+  function clearFieldErrors(form) {
+    form.querySelectorAll('[aria-invalid]').forEach(el => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-describedby'); });
+  }
+  function fieldError(err, field, message) {
+    err.textContent = message;
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', err.id);
+    field.focus();
+  }
 
   /* ====== 投稿フォーム ====== */
   let pendingPhoto = null;
@@ -324,12 +345,13 @@
       const cats = [...f.querySelectorAll('input[name="cats"]:checked')].map(i => i.value);
       const desc = f.elements.desc.value.trim();
       const err = $('#form-error');
+      clearFieldErrors(f);
 
       if (!online) { err.textContent = '現在サーバーに接続できないため投稿できません。時間をおいてお試しください。'; return; }
-      if (!name) { err.textContent = '名所の名前を入力してください。'; f.elements.name.focus(); return; }
-      if (!pref) { err.textContent = '都道府県を選択してください。'; f.elements.pref.focus(); return; }
-      if (!cats.length) { err.textContent = 'カテゴリを1つ以上選んでください。'; return; }
-      if (spots.some(s => s.pref === pref && s.name === name)) { err.textContent = `「${name}」は${pref}にすでに登録されています。いいねで応援しましょう！`; return; }
+      if (!name) { fieldError(err, f.elements.name, '名所の名前を入力してください。'); return; }
+      if (!pref) { fieldError(err, f.elements.pref, '都道府県を選択してください。'); return; }
+      if (!cats.length) { fieldError(err, f.querySelector('input[name="cats"]'), 'カテゴリを1つ以上選んでください。'); return; }
+      if (spots.some(s => s.pref === pref && s.name === name)) { fieldError(err, f.elements.name, `「${name}」は${pref}にすでに登録されています。いいねで応援しましょう！`); return; }
       err.textContent = '';
 
       const btn = $('#submit-btn');
@@ -505,14 +527,7 @@
       renderNational();
     });
 
-    const toggle = $('.nav-toggle'), nav = $('#site-nav');
-    toggle.addEventListener('click', () => {
-      const open = nav.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', open);
-    });
-    nav.addEventListener('click', e => {
-      if (e.target.closest('a')) { nav.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); }
-    });
+    initNav();
   }
 
   async function deleteSpot(id) {
@@ -546,12 +561,13 @@
       const email = f.elements.email.value.trim();
       const topic = f.elements.topic.value;
       const message = msg.value.trim();
+      clearFieldErrors(f);
 
-      if (!name) { err.textContent = 'お名前を入力してください。'; f.elements.name.focus(); return; }
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = 'メールアドレスを正しく入力してください。'; f.elements.email.focus(); return; }
-      if (!topic) { err.textContent = 'お問い合わせの種類を選択してください。'; f.elements.topic.focus(); return; }
-      if (!message) { err.textContent = 'お問い合わせ内容を入力してください。'; msg.focus(); return; }
-      if (!f.elements.agree.checked) { err.textContent = '個人情報の取り扱いに同意のうえ送信してください。'; return; }
+      if (!name) { fieldError(err, f.elements.name, 'お名前を入力してください。'); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { fieldError(err, f.elements.email, 'メールアドレスを正しく入力してください。'); return; }
+      if (!topic) { fieldError(err, f.elements.topic, 'お問い合わせの種類を選択してください。'); return; }
+      if (!message) { fieldError(err, msg, 'お問い合わせ内容を入力してください。'); return; }
+      if (!f.elements.agree.checked) { fieldError(err, f.elements.agree, '個人情報の取り扱いに同意のうえ送信してください。'); return; }
       err.textContent = '';
 
       // 人には見えない欄に入力がある＝ボット。送信したふりをして終了

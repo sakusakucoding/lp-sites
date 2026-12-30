@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { sb, REGIONS, PREFS, regionOf, CAT, CATEGORIES, esc, shortPref, loadSpots, Traveler, markButtons, formatCode } = window.KankoCore;
+  const { sb, REGIONS, PREFS, regionOf, CAT, CATEGORIES, esc, shortPref, loadSpots, Traveler, markButtons, formatCode, captureFocus, keepFocus, initNav } = window.KankoCore;
   const $ = sel => document.querySelector(sel);
 
   /* ====== 状態 ======
@@ -86,9 +86,10 @@
           const rot = ((PREFS.indexOf(p) * 37) % 19) - 9; // 県ごとに少しずつ違う傾き
           const isNew = st && newPrefs.has(p);
           const img = st && st.spot.photo ? `;--img:url(&quot;${esc(st.spot.photo)}&quot;)` : '';
-          return `<button class="stamp${st ? ' stamped' : ''}${isNew ? ' new' : ''}" data-pref="${p}" style="--rot:${rot}deg${img}" aria-label="${p}${st ? '（スタンプ済み）' : ''}">
-            ${!st && wantPrefs.has(p) ? '<span class="stamp-want" title="イキタイあり">⭐</span>' : ''}
+          return `<button class="stamp${st ? ' stamped' : ''}${isNew ? ' new' : ''}" data-pref="${p}" style="--rot:${rot}deg${img}">
+            ${!st && wantPrefs.has(p) ? '<span class="stamp-want" role="img" aria-label="イキタイあり" title="イキタイあり">⭐</span>' : ''}
             <span class="stamp-face"><span><span class="pn">${shortPref(p)}</span><span class="sub">${st ? fmtDate(st.date) : '未訪問'}</span></span></span>
+            ${st ? '<span class="sr-only">スタンプ済み</span>' : ''}
             <span class="stamp-meta">${st ? esc(st.spot.name) + (st.count > 1 ? ` ほか${st.count - 1}` : '') : ''}</span>
           </button>`;
         }).join('')}</div>
@@ -106,7 +107,7 @@
     if (mode === 'share') $('#want-desc').textContent = `${share.nickname}さんが「イキタイ」を押した観光地です。`;
     $('#want-list').innerHTML = list.length ? list.map(({ s }) => `
       <article class="spot-card">
-        <button class="ph-btn" data-open-pref="${s.pref}" aria-label="${esc(s.pref)}の観光地を見る">${ph(s)}${has(s.id, 'went') ? '<span class="mine-badge" style="background:#1f9d6a">イッタ済み</span>' : ''}</button>
+        <button class="ph-btn" data-open-pref="${s.pref}" aria-label="${esc(s.pref)}の観光地を見る">${ph(s)}${has(s.id, 'went') ? '<span class="mine-badge" style="background:#17805a">イッタ済み</span>' : ''}</button>
         <div class="body">
           <span class="pref-badge">${esc(s.pref)}</span>
           <h4>${esc(s.name)}</h4>
@@ -170,7 +171,9 @@
       <hr class="tc-sep">
       <div class="tc-row">
         <span class="tc-label">引き継ぎコード（秘密）</span>
-        <div class="code-box${codeVisible ? '' : ' masked'}" id="code-box">${formatCode(p.secret)}</div>
+        ${codeVisible
+          ? `<div class="code-box" id="code-box">${formatCode(p.secret)}</div>`
+          : '<div class="code-box masked" id="code-box" aria-hidden="true">XXXX-XXXX-XXXX-XXXX-XXXX</div><span class="sr-only">引き継ぎコードは隠しています。「表示する」を押すと表示されます。</span>'}
         <div class="tc-inline">
           <button class="btn btn-ghost btn-sm" data-act="toggle-code">${codeVisible ? '隠す' : '表示する'}</button>
           <button class="btn btn-ghost btn-sm" data-act="copy-code">コピー</button>
@@ -210,18 +213,26 @@
         <li>${ph(s)}<div><h4>${esc(s.name)}</h4>${mode === 'own' ? markButtons(s) : `<div class="state-badges">${has(s.id, 'went') ? '<span class="kind went timeline-k">✓ イッタ</span>' : ''}${has(s.id, 'want') ? '<span class="kind want timeline-k">★ イキタイ</span>' : ''}</div>`}</div></li>`).join('')}
       </ul>`;
   }
+  let restoreOpener = () => {}; // 閉じたら、開いたボタンに操作位置を戻す
   function openPrefDialog(pref) {
+    if (!dialog.open) restoreOpener = captureFocus();
     openPref = pref;
     renderPrefDialog();
     if (!dialog.open) dialog.showModal();
   }
-  dialog.addEventListener('close', () => { openPref = null; });
+  dialog.addEventListener('close', () => {
+    openPref = null;
+    restoreOpener();
+  });
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
   /* ====== 共通 ====== */
   function renderAll() {
     renderHero(); renderBook(); renderWant(); renderTimeline(); renderTraveler(); renderPrefDialog();
   }
+
+  // 描き直しても操作位置が消えないようにする
+  renderAll = keepFocus(renderAll); renderTraveler = keepFocus(renderTraveler);
 
   let toastTimer;
   function toast(msg) {
@@ -300,8 +311,7 @@
   Traveler.onChange(() => { if (mode === 'own') renderAll(); });
 
   // モバイルナビ
-  const toggle = $('.nav-toggle'), nav = $('#site-nav');
-  toggle.addEventListener('click', () => { const o = nav.classList.toggle('open'); toggle.setAttribute('aria-expanded', o); });
+  initNav();
 
   /* ====== 起動 ====== */
   (async () => {

@@ -5,9 +5,9 @@
   --surface: #ffffff;
   --ink: #2a2522;
   --ink-soft: #5f5751;
-  --ink-mute: #8f877f;
+  --ink-mute: #6f675f;
   --line: #ebe4da;
-  --accent: #e0263f;
+  --accent: #cf1f38;
   --accent-ink: #ffffff;
   --accent-soft: #fdecee;
   --indigo: #2f6fb5;
@@ -35,6 +35,15 @@ button { font: inherit; color: inherit; }
 
 .container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 16px; }
 @media (min-width: 768px) { .container { padding: 0 32px; } }
+
+/* ---------- 読み上げ・キーボード操作 ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 200; padding: 12px 20px; border-radius: 10px; background: var(--indigo); color: #fff; font-weight: 700; transform: translateY(-200%); opacity: 0; }
+.skip-link:focus { transform: none; opacity: 1; }
+[tabindex="-1"]:focus { outline: none; }
+.field input[aria-invalid="true"]:not([type="checkbox"]), .field select[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.check-chips:has([aria-invalid="true"]) span { border-color: var(--accent); }
+.agree input[aria-invalid="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -233,7 +242,7 @@ button { font: inherit; color: inherit; }
   font-size: 12px; font-weight: 700; cursor: pointer; transition: all .15s; white-space: nowrap;
 }
 .mark-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.mark-btn b { font-variant-numeric: tabular-nums; font-weight: 700; opacity: .75; }
+.mark-btn b { font-variant-numeric: tabular-nums; font-weight: 700; }
 .mark-btn.want:hover { border-color: #e0a100; color: #a87400; }
 .mark-btn.went:hover { border-color: #1f9d6a; color: #17805a; }
 .mark-btn.want.on { background: #fff6d6; border-color: #e0a100; color: #8a5f00; }

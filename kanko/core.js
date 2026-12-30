@@ -15,10 +15,10 @@
   const REGIONS = [
     { name: '北海道・東北', ink: '#2f6fb5', prefs: ['北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県'] },
     { name: '関東', ink: '#7a4bb0', prefs: ['茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県'] },
-    { name: '中部', ink: '#2f8a5b', prefs: ['新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県'] },
+    { name: '中部', ink: '#27784e', prefs: ['新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県'] },
     { name: '近畿', ink: '#c0563b', prefs: ['三重県', '滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県'] },
-    { name: '中国・四国', ink: '#b07a12', prefs: ['鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県'] },
-    { name: '九州・沖縄', ink: '#1d8a95', prefs: ['福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'] },
+    { name: '中国・四国', ink: '#8f6000', prefs: ['鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県'] },
+    { name: '九州・沖縄', ink: '#16757f', prefs: ['福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'] },
   ];
   const PREFS = REGIONS.flatMap(r => r.prefs);
   const regionOf = pref => REGIONS.find(r => r.prefs.includes(pref));
@@ -215,14 +215,53 @@
     },
   };
 
+  /* ====== 操作位置（フォーカス）の保持 ======
+     画面を描き直すとボタンが作り直されるため、同じボタンを探して操作位置を戻す */
+  function captureFocus() {
+    const el = document.activeElement;
+    if (!el || el === document.body) return () => {};
+    const attrs = [...el.attributes].filter(a => a.name.startsWith('data-') && a.name !== 'data-url');
+    const sel = el.id ? '#' + CSS.escape(el.id) : attrs.length ? el.tagName + attrs.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : '';
+    // 描き直しても残る入れ物（自分自身やカードは作り直されることがある）
+    const holders = [];
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (p.id) holders.push(p);
+    const index = sel && holders[0] ? [...holders[0].querySelectorAll(sel)].indexOf(el) : 0;
+    return () => {
+      if (el.isConnected) { if (document.activeElement !== el) el.focus({ preventScroll: true }); return; }
+      const alive = holders.filter(h => h.isConnected);
+      for (const h of sel ? alive : []) {
+        const found = [...h.querySelectorAll(sel)];
+        if (found.length) { (found[index] || found[0]).focus({ preventScroll: true }); return; }
+      }
+      // ボタン自体がなくなったときは、その一覧に戻す
+      if (alive[0]) { alive[0].setAttribute('tabindex', '-1'); alive[0].focus({ preventScroll: true }); }
+    };
+  }
+  const keepFocus = render => (...args) => { const restore = captureFocus(); render(...args); restore(); };
+
+  /* ====== スマホのメニュー ====== */
+  function initNav() {
+    const toggle = document.querySelector('.nav-toggle'), nav = document.querySelector('#site-nav');
+    const setOpen = open => {
+      nav.classList.toggle('open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
+    };
+    toggle.addEventListener('click', () => setOpen(!nav.classList.contains('open')));
+    nav.addEventListener('click', e => { if (e.target.closest('a')) setOpen(false); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && nav.classList.contains('open')) { setOpen(false); toggle.focus(); }
+    });
+  }
+
   /* ====== イキタイ / イッタ ボタン ====== */
   const ICON_WANT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
   const ICON_WENT = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16.2 9.5"/></svg>';
   function markButtons(s, { size = '' } = {}) {
     const want = Traveler.has(s.id, 'want'), went = Traveler.has(s.id, 'went');
     return `<div class="mark-btns ${size}">
-      <button class="mark-btn want${want ? ' on' : ''}" data-mark="want" data-spot="${esc(s.id)}" aria-pressed="${want}" aria-label="${esc(s.name)}にイキタイ">${ICON_WANT}<span>イキタイ</span><b>${s.wantCount}</b></button>
-      <button class="mark-btn went${went ? ' on' : ''}" data-mark="went" data-spot="${esc(s.id)}" aria-pressed="${went}" aria-label="${esc(s.name)}にイッタ">${ICON_WENT}<span>イッタ</span><b>${s.wentCount}</b></button>
+      <button class="mark-btn want${want ? ' on' : ''}" data-mark="want" data-spot="${esc(s.id)}" aria-pressed="${want}" aria-label="${esc(s.name)}に イキタイ${s.wantCount}件">${ICON_WANT}<span>イキタイ</span><b>${s.wantCount}</b></button>
+      <button class="mark-btn went${went ? ' on' : ''}" data-mark="went" data-spot="${esc(s.id)}" aria-pressed="${went}" aria-label="${esc(s.name)}に イッタ${s.wentCount}件">${ICON_WENT}<span>イッタ</span><b>${s.wentCount}</b></button>
     </div>`;
   }
 
@@ -231,6 +270,6 @@
     REGIONS, PREFS, regionOf, CATEGORIES, CAT,
     esc, shortPref, store, uuid,
     loadSpots, fromRow,
-    Traveler, formatCode, normalizeCode, markButtons,
+    Traveler, formatCode, normalizeCode, markButtons, captureFocus, keepFocus, initNav,
   };
 })();
