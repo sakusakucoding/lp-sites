@@ -1,5 +1,5 @@
 /* アイコンの配色（深い緑・青緑・ライム・白）に合わせる。ライムは「お客さまに見せる金額」と「次に押すボタン」だけに使う */
-:root{--ink:#0c2f2c;--main:#006c65;--deep:#00534e;--teal:#00a998;--pale:#c4e3de;--sub:#566a67;--line:#e0eae7;--bg:#eff5f3;--soft:#e6efec;--card:#fff;--tag:#e4f56a;--red:#cf2f2b;--green:#0b7a4b;
+:root{--ink:#0c2f2c;--main:#006c65;--deep:#00534e;--teal:#00a998;--pale:#c4e3de;--sub:#526663;--line:#e0eae7;--bg:#eff5f3;--soft:#e6efec;--card:#fff;--tag:#e4f56a;--red:#c62a26;--green:#0b7a4b;
   font-family:"LINE Seed JP","Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);padding-bottom:calc(180px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
@@ -134,6 +134,8 @@ dialog{border:0;color:inherit;font-variant-numeric:tabular-nums}
 .donebody section{text-align:left}
 
 #toast{position:fixed;left:50%;bottom:calc(170px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--main);color:#fff;padding:12px 22px;border-radius:22px;width:max-content;max-width:calc(100vw - 32px);z-index:20;font-weight:700;font-size:14px;box-shadow:0 0 0 1px #ffffff30}
+/* 確認画面の「やめる」などに重ならないよう、開いている間は上に出す */
+#dlg #toast{top:calc(16px + env(safe-area-inset-top));bottom:auto}
 #toast:empty{display:none}
 @media (min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
 @media (prefers-reduced-motion:reduce){*,*::after{transition:none!important}}

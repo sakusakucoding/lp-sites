@@ -192,3 +192,24 @@ export function parseState(json) {
   n(d.openingCash);
   return { ...base, ...d, settings: { ...base.settings, ...d.settings } };
 }
+
+/**
+ * 復元・全消去用：主データとカートを「両方成功したときだけ」置き換える。
+ * 戻り値：true=両方成功 / false=失敗したが、保存内容は呼び出し前のまま（読み直して確認済み、または何も書いていない）
+ *         null=失敗し、元に戻ったことを確認できない
+ */
+export function replaceStored(storage, key, cartKey, next) {
+  let prevMain, prevCart;
+  try { prevMain = storage.getItem(key); prevCart = storage.getItem(cartKey); }
+  catch { return false; } // 元の値を読めないなら、戻せなくなるので書き込まない
+  const put = (k, v) => (v === null ? storage.removeItem(k) : storage.setItem(k, v));
+  try {
+    storage.setItem(key, JSON.stringify(next));
+    storage.setItem(cartKey, '{}');
+    return true;
+  } catch (e) {
+    for (const [k, v] of [[key, prevMain], [cartKey, prevCart]]) { try { put(k, v); } catch { /* 戻ったかどうかは、下で読み直して判定する */ } }
+    try { return storage.getItem(key) === prevMain && storage.getItem(cartKey) === prevCart ? false : null; }
+    catch { return null; }
+  }
+}

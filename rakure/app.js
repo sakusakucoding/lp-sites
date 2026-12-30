@@ -6,11 +6,18 @@ const FLIP_DELAY = 1500; // 金額を出してから相手に向くまで（ミ�
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
 const dlg = $('#dlg'), payEl = $('#pay');
+const toastEl = $('#toast'); // ダイアログの innerHTML 書き換えで外れても使えるよう、参照を持っておく
 
 let st = c.emptyState(), cart = {};
 let view = 'register', tab = 'actual';
 let pay = null; // {stage:'show'|'tender'|'done', input, sale}
 let locked = false; // 保存データが読めないとき、上書きして消さないための鍵
+let unsure = false; // 復元・全消去に失敗し、元に戻ったか確認できないときの鍵。復元・全消去の成功でだけ外す
+const UNSURE = '保存状態を確認できません。会計を続けずデータを確認してください';
+/** 出し続ける案内。消す操作より先に、残っているデータの保全をすすめる */
+const unsureGuide = () => `${UNSURE}。記録とカートの変更は止めています。` + (locked
+  ? '元のデータを読み込めていないため、バックアップを保存しても元の売上が含まれるとは限りません。ページの読み込み直しやタブを閉じる前に、「設定」→「バックアップを保存」を試して内容を確かめてください。以前に保存したバックアップがあれば、「設定」から読み込み、保存に成功すると再開します。'
+  : 'ページの読み込み直しやタブを閉じる前に、まず「設定」→「バックアップを保存」で、画面に残っている売上などのデータを保存してください。カートの中身はバックアップに含まれません。ファイルを保存できたことを確かめてから、「設定」でそのバックアップを読み込み、保存に成功すると再開します。');
 
 function load() {
   try {
@@ -25,6 +32,7 @@ function load() {
 }
 /** 保存できたときだけ画面の状態を差し替える */
 function commit(next) {
+  if (unsure) { toast(UNSURE); return false; }
   if (locked) { toast('保存データが読めないため、記録できません（設定を確認）'); return false; }
   try { localStorage.setItem(KEY, JSON.stringify(next)); }
   catch (e) { console.error(e); toast('保存できませんでした。端末の空き容量を確認してください'); return false; }
@@ -32,12 +40,33 @@ function commit(next) {
   return true;
 }
 function setCart(next) {
+  if (unsure) { toast(UNSURE); return; }
   cart = next;
   try { localStorage.setItem(CART, JSON.stringify(cart)); } catch (e) { console.error(e); }
 }
+/** 復元・全消去：主データとカートの保存が両方成功したときだけ、保護を解除して画面の状態を切り替える */
+function replaceAll(next) {
+  let done = false;
+  try { done = c.replaceStored(localStorage, KEY, CART, next); }
+  catch (e) { console.error(e); } // localStorage 自体を使えない場合。何も書き込んでいない
+  if (done) {
+    st = next; cart = {}; locked = false; unsure = false;
+    return true;
+  }
+  if (done === null) unsure = true;
+  // 一度確認できなくなったら、再試行が「変更なし」で終わっても元のデータが無事とは言えない
+  if (unsure) {
+    render(); // ダイアログを閉じた後の画面にも案内を残す
+    const guide = $('[data-unsure]', dlg);
+    guide.textContent = unsureGuide();
+    guide.hidden = false;
+    toast(UNSURE);
+  } else toast('保存できませんでした。元のデータはそのままです。空き容量を確認して、もう一度お試しください');
+  return false;
+}
 let toastTimer;
 function toast(msg) {
-  const t = $('#toast');
+  const t = toastEl;
   // モーダルの上にも見えるよう、開いているダイアログの中へ移す
   (dlg.open ? dlg : payEl.open ? payEl : document.body).append(t);
   t.textContent = msg;
@@ -51,7 +80,8 @@ function render() {
   $('#till').textContent = yen(c.cashBalance(st));
   document.querySelectorAll('.tabs button').forEach((b) =>
     b.dataset.id === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  $('#view').innerHTML = (locked ? '<section><p class="err">保存データを読み込めませんでした。上書きを防ぐため記録を止めています。「設定」からバックアップを読み込むか、すべて消してください。</p></section>' : '')
+  $('#view').innerHTML = (unsure ? `<section><p class="err" role="alert">${unsureGuide()}</p></section>` : '')
+    + (locked && !unsure ? '<section><p class="err">保存データを読み込めませんでした。上書きを防ぐため記録を止めています。「設定」からバックアップを読み込むか、すべて消してください。</p></section>' : '')
     + { register, products, report, settings }[view]();
   const total = c.linesTotal(c.cartLines(st, cart)), any = c.cartLines(st, cart).length > 0;
   $('#bar').innerHTML = view === 'register' && any
@@ -159,7 +189,7 @@ function settings() {
 /* ---------- ダイアログ ---------- */
 let onSubmit = null;
 function form(title, body, submit, { ok = '保存', extra = '', cls = 'main' } = {}) {
-  dlg.innerHTML = `<form novalidate><h2>${title}</h2>${body}<p class="err" role="alert"></p><div class="end">${extra}<button type="button" class="btn" data-act="close">やめる</button><button class="btn ${cls}">${ok}</button></div></form>`;
+  dlg.innerHTML = `<form novalidate><h2>${title}</h2>${body}<p class="err" role="alert"></p><p class="err" role="alert" data-unsure ${unsure ? '' : 'hidden'}>${unsure ? unsureGuide() : ''}</p><div class="end">${extra}<button type="button" class="btn" data-act="close">やめる</button><button class="btn ${cls}">${ok}</button></div></form>`;
   onSubmit = submit;
   if (!dlg.open) dlg.showModal();
 }
@@ -341,7 +371,7 @@ const acts = {
   inc: (id) => setQty(id, (cart[id] || 0) + 1),
   dec: (id) => setQty(id, (cart[id] || 0) - 1),
   clear: () => { setCart({}); render(); },
-  show: () => { pay = { input: '' }; stage('show'); },
+  show: () => { if (unsure) return toast(UNSURE); pay = { input: '' }; stage('show'); },
   back: closePay,
   turn: () => { clearTimeout(flipTimer); $('.turn', payEl).classList.toggle('flip'); },
   tender: () => stage('tender'),
@@ -390,12 +420,13 @@ const acts = {
     + (kind === 'out' ? '<p class="sub" style="margin-top:10px">経費の支払いは、「実績」の経費に登録すると利益の計算にも入ります。</p>' : ''),
   (d) => commit({ ...st, cashMoves: [...st.cashMoves, { id: c.newId(), at: new Date().toISOString(), kind, amount: need(d.amount, '金額', 1), note: d.note.trim() }] }), { ok: '記録する' }),
   'cash-del': (id) => confirmBox('入出金を削除', 'この記録を削除します。元に戻せません。', '削除する', () => commit({ ...st, cashMoves: st.cashMoves.filter((m) => m.id !== id) })),
-  export: () => download(`ラクレ_バックアップ_${stamp()}.json`, localStorage.getItem(KEY) ?? JSON.stringify(st), 'application/json'),
+  // 保存状態が不明なときは、保存側が置き換え後の内容かもしれないので、画面に残っている元のデータを書き出す
+  export: () => download(`ラクレ_バックアップ_${stamp()}.json`, (unsure && !locked ? null : localStorage.getItem(KEY)) ??JSON.stringify(st), 'application/json'),
   csv: () => download(`ラクレ_売上_${stamp()}.csv`, c.salesCsv(st), 'text/csv'),
   'reset-sales': () => confirmBox('売上の記録を消す', '会計・入出金・実績の経費をすべて消します。元に戻せません。先にバックアップの保存をおすすめします。', '消す',
     () => commit({ ...st, sales: [], cashMoves: [], actualCosts: [] })),
   'reset-all': () => confirmBox('すべて消す', '商品・予算・売上・設定をすべて消します。元に戻せません。先にバックアップの保存をおすすめします。', 'すべて消す',
-    () => { locked = false; setCart({}); return commit(c.emptyState()); }),
+    () => replaceAll(c.emptyState())),
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
@@ -419,7 +450,7 @@ document.addEventListener('change', async (e) => {
     e.target.value = '';
     try {
       const next = c.parseState(text);
-      confirmBox('バックアップを読み込む', `商品${next.products.length}件、会計${next.sales.length}件のデータに置き換えます。今のデータは消えます。`, '置き換える', () => { locked = false; setCart({}); return commit(next); });
+      confirmBox('バックアップを読み込む', `商品${next.products.length}件、会計${next.sales.length}件のデータに置き換えます。今のデータは消えます。`, '置き換える', () => replaceAll(next));
     } catch (err) { console.error(err); toast('ラクレのバックアップとして読み込めませんでした'); }
   }
 });
@@ -429,7 +460,8 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Backspace') key('消す');
 });
 // 別のタブで変更されたら読み直す（古い内容で上書きしないため）
-addEventListener('storage', (e) => { if (e.key === KEY || e.key === CART || e.key === null) { load(); render(); } });
+// 保存状態が不明な間は、画面に残した元のデータとカートを守るため読み直さない
+addEventListener('storage', (e) => { if (unsure) return; if (e.key === KEY || e.key === CART || e.key === null) { load(); render(); } });
 
 load();
 render();
