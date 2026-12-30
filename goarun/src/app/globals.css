@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* アイコンのライム（#d5fb31）と黒。明るい画面ではライムの文字が読めないので、黒地にライムで使う */
+:root { color-scheme: light dark; --bg: #f4f6ea; --card: #fff; --ink: #121410; --sub: #5d6355; --line: #dfe3d0; --accent: #121410; --on-accent: #d5fb31; --warm: #b8450c; --on-warm: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f110c; --card: #1b1e16; --ink: #f1f4e8; --sub: #a8ae9b; --line: #363b2d; --accent: #d5fb31; --on-accent: #121410; --warm: #ff9f5c; --on-warm: #121410; }
+}
+
+@layer base {
+  body { background: var(--bg); color: var(--ink); font-family: system-ui, sans-serif; }
+  h2 { @apply text-base font-bold; }
+  input:not([type="checkbox"]), select, textarea { @apply min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 text-base; border-color: var(--line); background: var(--card); }
+  button, summary { cursor: pointer; }
+  summary { @apply py-2.5; }
+  input[type="checkbox"] { @apply h-5 w-5; }
+}
+
+@layer components {
+  /* 押すところ（.btn.small・.link・.segment・.nav）は縦横 44px 以上にする */
+  .page { @apply mx-auto flex max-w-md flex-col gap-3 p-4; }
+  .title { @apply min-w-0 text-2xl font-bold break-words; }
+  .card { @apply rounded-2xl p-4; background: var(--card); }
+  .stack { @apply flex flex-col gap-3; }
+  .row { @apply flex items-center justify-between gap-2; }
+  .input-row { @apply flex gap-2; }
+  .pair { @apply grid grid-cols-2 gap-3; }
+  .field { @apply flex min-w-0 flex-col gap-1 text-sm; }
+  .sub { @apply text-sm; color: var(--sub); }
+  .big { @apply text-lg; }
+  .num { @apply tabular-nums; }
+  .big strong { @apply text-4xl tabular-nums; }
+  .btn { @apply block w-full rounded-full px-4 py-3 text-center font-bold; background: var(--accent); color: var(--on-accent); }
+  .btn.small { @apply min-h-11 w-auto shrink-0 py-2 text-sm; }
+  .btn.warn { background: var(--warm); color: var(--on-warm); }
+  .btn:disabled { opacity: 0.5; }
+  .link { @apply inline-flex min-h-11 min-w-11 items-center justify-end text-sm underline underline-offset-2; color: var(--accent); }
+  .danger, .error { color: var(--warm); }
+  .error { @apply text-sm; }
+  .note { @apply rounded-lg p-2 text-sm; background: var(--bg); }
+  .line { @apply border-t py-2 first:border-t-0; border-color: var(--line); }
+  .week { @apply grid grid-cols-7 gap-1 text-center text-xs; }
+  .day { @apply flex flex-col items-center gap-1 rounded-lg py-1; }
+  .day.today, .calendar td.today { background: var(--bg); }
+  .day.today { @apply font-bold; }
+  .dot { @apply flex h-9 w-9 items-center justify-center rounded-full tabular-nums; background: var(--line); }
+  .dot.on { @apply font-bold; background: var(--accent); color: var(--on-accent); }
+  .calendar { @apply w-full table-fixed text-center text-xs tabular-nums; }
+  .calendar td { @apply h-11 border-t align-top; border-color: var(--line); }
+  .calendar td span, .calendar td b { @apply block; }
+  .calendar td b { color: var(--accent); }
+  .calendar td.sum { @apply align-middle font-bold; }
+  .segment { @apply grid grid-cols-2 gap-1 rounded-full p-1; background: var(--card); }
+  .segment button { @apply min-h-11 rounded-full py-2 text-sm; }
+  .segment button[aria-pressed="true"] { @apply font-bold; background: var(--accent); color: var(--on-accent); }
+  .bubble { @apply mr-8 rounded-2xl p-3 whitespace-pre-wrap break-words; background: var(--card); }
+  .bubble.mine { @apply mr-0 ml-8 border; border-color: var(--accent); }
+  .nav { @apply sticky bottom-2 grid grid-cols-4 rounded-full border p-1 text-center text-sm shadow-lg; background: var(--card); border-color: var(--line); }
+  .nav a { @apply flex min-h-11 items-center justify-center rounded-full; }
+  .nav a[aria-current="page"] { @apply font-bold; background: var(--accent); color: var(--on-accent); }
+  .disclaimer { @apply px-4 py-4 text-center text-xs; color: var(--sub); }
+}
