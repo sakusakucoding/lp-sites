@@ -27,7 +27,7 @@ export function ProfileForm({ profile, save }: { profile: Profile | null; save: 
         </label>
         <fieldset className="field">
           <legend>走れる曜日</legend>
-          <div className="week">
+          <div className="week gap-0">
             {WEEKDAYS.map((label, i) => (
               <label key={label} className="day">
                 {label}

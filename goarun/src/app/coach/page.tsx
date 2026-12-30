@@ -20,7 +20,7 @@ export default async function CoachPage() {
         </form>
         <ul>
           {threads.map((t) => (
-            <li key={t.id} className="line"><Link href={`/coach/${t.id}`} className="block">{t.title}</Link></li>
+            <li key={t.id} className="line"><Link href={`/coach/${t.id}`} className="block py-2.5">{t.title}</Link></li>
           ))}
         </ul>
       </section>
