@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+:root { --bg: #f7f5ef; --card: #fff; --ink: #22302a; --sub: #66736c; --line: #e3e0d6; --accent: #2f7d5b; --on-accent: #fff; --over: #b0561a; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151a17; --card: #1f2622; --ink: #eef2ef; --sub: #a3b0a9; --line: #333d37; --accent: #5cbf92; --on-accent: #10201a; --over: #ee9a55; }
+}
+
+@layer base {
+  body { background: var(--bg); color: var(--ink); font-family: system-ui, sans-serif; }
+  h2 { @apply text-base font-bold; }
+  input, select, textarea { @apply w-full min-w-0 rounded-lg border px-3 py-2 text-base; border-color: var(--line); background: var(--card); }
+  button, summary { cursor: pointer; }
+}
+
+@layer components {
+  .page { @apply mx-auto flex max-w-md flex-col gap-3 p-4; }
+  .title { @apply text-2xl font-bold; }
+  .card { @apply rounded-2xl p-4; background: var(--card); }
+  .stack { @apply flex flex-col gap-3; }
+  .row { @apply flex items-center justify-between gap-2; }
+  .field { @apply flex min-w-0 flex-col gap-1 text-sm; }
+  .sub { @apply text-sm; color: var(--sub); }
+  .big { @apply text-lg; }
+  .big strong { @apply text-4xl tabular-nums; }
+  .btn { @apply block w-full rounded-full px-4 py-3 text-center font-bold; background: var(--accent); color: var(--on-accent); }
+  .btn:disabled { opacity: 0.5; }
+  .fab { @apply sticky bottom-4 shadow-lg; }
+  .link, .add { @apply text-sm underline underline-offset-2; color: var(--accent); }
+  .add { @apply ml-auto whitespace-nowrap py-1 font-bold no-underline; }
+  .danger, .error { color: var(--over); }
+  .error { @apply text-sm; }
+  .note, .comment { @apply mt-2 rounded-lg p-2 text-sm; background: var(--bg); }
+  .meal { @apply mt-2 border-t pt-2; border-color: var(--line); }
+  .meal summary { @apply mt-1 text-xs; color: var(--sub); }
+  .pfc { @apply mt-3 text-sm; }
+  .track { @apply mt-1 h-2 overflow-hidden rounded-full; background: var(--line); }
+  .fill { @apply h-full; background: var(--accent); }
+  .fill.over { background: var(--over); }
+  .segment { @apply grid grid-cols-4 gap-1 rounded-full p-1; background: var(--card); }
+  .segment button { @apply rounded-full py-2 text-sm; }
+  .segment button[aria-pressed="true"] { @apply font-bold; background: var(--accent); color: var(--on-accent); }
+  .item { @apply flex flex-col gap-2 border-b pb-3; border-color: var(--line); }
+  .item .num { @apply w-20 shrink-0 text-right; }
+  .disclaimer { @apply px-4 py-4 text-center text-xs; color: var(--sub); }
+}
